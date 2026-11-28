@@ -3,13 +3,14 @@ const app=TarrusApp, records=[];
 const canvas=document.querySelector('#die'), ctx=canvas.getContext('2d');
 let frame;
 document.querySelector('#hide-roll').onclick=()=>{document.querySelector('#dice').hidden=true};
-app.roll = (formula,label,modifier=0) => {
+app.roll = (formula,label,modifier=0,disadvantage=false) => {
  const match=/^(\d{1,2})d(\d{1,3})(?:\s*([+-])\s*(\d{1,3}))?$/i.exec(formula.trim());
  if(!match||+match[1]<1||+match[2]<2)return;
- const faces=+match[2], dice=Array.from({length:+match[1]},()=>1+Math.floor(Math.random()*faces));
+ const faces=+match[2], dice=Array.from({length:disadvantage&&faces===20&&+match[1]===1?2:+match[1]},()=>1+Math.floor(Math.random()*faces));
  const bonus=modifier+(match[3]==='-'?-1:1)*Number(match[4]||0);
- const total=dice.reduce((a,b)=>a+b,bonus), natural=dice.length===1&&faces===20?dice[0]:0;
- const line=label+' · '+dice.join(' + ')+(bonus?(bonus>0?' + ':' − ')+Math.abs(bonus):'')+' = '+total;
+ const low=disadvantage&&faces===20&&+match[1]===1;
+ const total=low?Math.min(...dice)+bonus:dice.reduce((a,b)=>a+b,bonus), natural=low?Math.min(...dice):dice.length===1&&faces===20?dice[0]:0;
+ const line=label+' · '+dice.join(low?' / ':' + ')+(bonus?(bonus>0?' + ':' − ')+Math.abs(bonus):'')+' = '+total;
  const aside=document.querySelector('#dice');aside.hidden=false;document.querySelector('#result').textContent=line;
  records.unshift(line);records.length=Math.min(records.length,20);
  document.querySelector('#log').replaceChildren(...records.slice(1).map(text=>Object.assign(document.createElement('div'),{textContent:text})));

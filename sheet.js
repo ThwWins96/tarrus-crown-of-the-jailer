@@ -17,28 +17,47 @@ app.renderSheet = root => {
  const field=(title,html,step)=>'<fieldset data-wizard-panel="'+step+'"><legend>'+title+'</legend>'+html+'</fieldset>';
  const fields=(...inputs)=>'<div class="fields">'+inputs.join('')+'</div>';
  const check=(title,attrs,checked)=>'<label class="check"><input type="checkbox" '+attrs+(checked?' checked':'')+'>'+title+'</label>';
- const trained=(name,index)=>Math.max(Number(s.skills[index])||0,Number(Boolean(s.race===0&&s.raceSkill===name||app.backgroundSkills[s.background]?.map(n=>n==='Расследование'?'Анализ':n).includes(name))));
- const saveTrained=i=>Boolean(s.saves[i]||app.classGuide[s.className]?.saves.includes(i));
+ const rules=app.creationRules;
+ const raceRules=()=>rules.races.find(r=>r.name===app.races[s.race].name||r.name.startsWith(app.races[s.race].name+' ('));
+ const backgroundRules=()=>rules.backgrounds[rules.aliases[s.background]?.[0]||s.background];
+ const fixedSkills=()=>new Set([...(raceRules()?.skills||[]),...(backgroundRules()?.skills||[]),...(s.race===0?[skills.findIndex(([name])=>name===s.raceSkill)]:[])]);
+ const pool=()=>rules.pools[s.className]||[];
+ const skillLimit=()=>app.classGuide[s.className]?.count||0;
+ const picked=()=>pool().filter(i=>s.skills[i]>0&&!fixedSkills().has(i)).slice(0,skillLimit());
+ const trained=(name,i)=>Number(fixedSkills().has(i)||picked().includes(i))+(s.className==='Плут'&&s.skills[i]===2&&(fixedSkills().has(i)||picked().includes(i))&&skills.map(([,],k)=>k).filter(k=>s.skills[k]===2&&(fixedSkills().has(k)||picked().includes(k))).slice(0,2).includes(i)?1:0);
+ const nativeLanguages=()=>app.races[s.race].languages.split(/\s*,\s*|\s*\+\s*/).filter(x=>x&&!/любой/i.test(x));
+ const languageLimit=()=> (raceRules()?.slots||0)+(backgroundRules()?.slots||0);
+ const languageOptions=()=>[...app.extraLanguages.filter(x=>!nativeLanguages().some(n=>x===n||x.startsWith(n+' ('))).map(x=>['say:'+x,x]),...nativeLanguages().map(x=>['read:'+x,'Чтение и письмо · '+x])];
+ const normalizePicks=()=>{
+  const keep=picked(), fixed=fixedSkills();
+  s.skills=Object.fromEntries(Object.entries(s.skills).filter(([i,v])=>keep.includes(+i)||(fixed.has(+i)&&s.className==='Плут'&&v===2)));
+  let expert=0;
+  for(const i of Object.keys(s.skills))if(s.skills[i]===2&&(s.className!=='Плут'||++expert>2))s.skills[i]=1;
+  const allowed=new Set(languageOptions().map(([id])=>id));
+  const used=new Set();
+  s.languageSlots=Array.from({length:languageLimit()},(_,i)=>{const value=s.languageSlots[i];if(!allowed.has(value)||used.has(value))return '';used.add(value);return value});
+ };
+ const saveTrained=i=>Boolean(app.classGuide[s.className]?.saves.includes(i));
  const bonus=n=>n>=0?'+'+n:String(n);
- const roll=(title,formula,name,mod=0)=>'<button type="button" data-roll="'+esc(formula)+'" data-label="'+esc(name)+'" data-mod="'+mod+'">'+esc(title)+'</button>';
+ const roll=(title,formula,name,mod=0,test='')=>'<button type="button" data-roll="'+esc(formula)+'" data-label="'+esc(name)+'" data-mod="'+mod+'"'+((test==='check'&&s.exhaustion>=1)||(test==='attack'&&s.exhaustion>=3)||(test==='save'&&s.exhaustion>=3)?' data-disadvantage="true"':'')+'>'+esc(title)+'</button>';
  function emblem(index){
   return '<svg class="portrait" viewBox="0 0 80 80" role="img" aria-label="Герб"><path fill="#1a161d" stroke="#c59b5f" d="M7 7H73V45Q72 63 40 74Q8 63 7 45Z"/><path d="M14 14H66V45Q66 58 40 67Q14 58 14 45Z" fill="none" stroke="#c59b5f55"/><text x="40" y="47" text-anchor="middle" fill="#e6bd80" font-size="34">'+seals[index]+'</text></svg>';
  }
  const slotKey=(rank)=>s.className+'|'+rank;
  const remaining=(rank,total)=>Math.max(0,total-Math.min(total,Math.max(0,Math.trunc(Number(s.spentSlots[slotKey(rank)])||0))));
  const portrait=/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait)?'<img class="portrait" src="'+esc(s.portrait)+'" alt="Портрет персонажа">':emblem(Number(s.portrait)||0);
- const gear='<div class="row"><label>Каталог<select id="gear">'+select(app.equipment.map(i=>[i.id,i.name+' · '+i.price+' сг · '+i.weight.toLocaleString('ru-RU')+' фн.']),0)+'</select></label><button data-action="add">Добавить из каталога</button></div><details><summary>Создать свой предмет / оружие</summary><form id="new-item" class="stack">'+fields('<label>Название<input name="name" required></label>','<label>Тип<select name="kind">'+select(Object.entries(kinds),'item')+'</select></label>','<label>Урон<input name="damage" placeholder="1d8"></label>','<label>КБ<input name="ac" type="number" min="0"></label>','<label>Вес (фунты)<input name="weight" type="number" min="0" step="any"></label>','<label>Цена (сг)<input name="price" type="number" min="0" step="any"></label>','<label>Категория брони<select name="armor">'+select([['light','Лёгкая'],['medium','Средняя'],['heavy','Тяжёлая']],'light')+'</select></label>','<label>Требование Силы<input name="strength" type="number" min="0"></label>','<label>Тип боеприпасов<input name="ammo" placeholder="Стрелы или болты"></label>','<label>Свойства<input name="properties"></label>','<label>Описание<textarea name="description"></textarea></label>')+'<button>Добавить предмет</button></form></details><div id="items" class="stack"></div>';
+ const gear='<div class="row"><label>Каталог<select id="gear">'+select(app.equipment.map(i=>[i.id,i.name+' · '+i.price+' сг · '+i.weight.toLocaleString('ru-RU')+' фн.']),0)+'</select></label><button data-action="add">Добавить из каталога</button></div><details><summary>Создать свой предмет / оружие</summary><div class="gm-notice"><strong>Сначала спросите мастера.</strong> Добавляйте свой предмет или оружие только после того, как мастер одобрит его свойства, вес и цену.</div><form id="new-item" class="stack">'+fields('<label>Название<input name="name" required></label>','<label>Тип<select name="kind">'+select(Object.entries(kinds),'item')+'</select></label>','<label>Урон<input name="damage" placeholder="1d8"></label>','<label>КБ<input name="ac" type="number" min="0"></label>','<label>Вес (фунты)<input name="weight" type="number" min="0" step="any"></label>','<label>Цена (сг)<input name="price" type="number" min="0" step="any"></label>','<label>Категория брони<select name="armor">'+select([['light','Лёгкая'],['medium','Средняя'],['heavy','Тяжёлая']],'light')+'</select></label>','<label>Требование Силы<input name="strength" type="number" min="0"></label>','<label>Тип боеприпасов<input name="ammo" placeholder="Стрелы или болты"></label>','<label>Свойства<input name="properties"></label>','<label>Описание<textarea name="description"></textarea></label>')+'<button>Добавить предмет</button></form></details><div id="items" class="stack"></div>';
  root.innerHTML='<div class="wizard">'+heading('Кузница персонажа','Корона Тюремщика · Таррус')+'<div class="row wizard-tools"><label>Сохранённый персонаж<select id="slot">'+select(Array.from({length:5},(_,i)=>[i,'Слот '+(i+1)]),app.slot)+'</select></label><p id="save-state" class="muted" aria-live="polite"></p></div><nav class="wizard-tabs" aria-label="Шаги конструктора">'+steps.map((title,i)=>'<button type="button" data-step="'+i+'">'+(i?i+'. ':'')+title+'</button>').join('')+'</nav><div class="wizard-workspace"><div class="sheet">'+
  field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Справа видна сводка, а на последнем шаге появится лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
- field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div>'+fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map((_,i)=>[i,'Герб '+(i+1)]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div><div id="ancestry"></div>',1)+
+ field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div><div id="ancestry"></div>',1)+
  field('Шаг 2А · Юридический статус','<h2>Выберите сословие Тарруса</h2><div id="estate-cards"></div><div id="estate-note"></div>',2)+field('Шаг 2Б · Жизненный опыт','<h2>Выберите предысторию</h2><div id="background-cards"></div><p id="background-note" hidden></p>',2)+
- field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="class-law"></div>'+fields(input('level','Уровень','number','min="1" max="15"'),dropdown('hitDie','Кость хитов',[['','По классу'],...['6','8','10','12'].map(v=>[v,'d'+v])]),input('training','Владение оружием и бронёй'))+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
- field('Характеристики и порог выживания','<h2>Распределение характеристик</h2><div id="score-tools"></div><details class="folio"><summary>Как работают характеристики и покупка очков</summary><p>Модификатор равен (значение − 10) ÷ 2 с округлением вниз. При покупке вкладывайте до 27 очков в базовые значения от 8 до 15. Значения 14 и 15 стоят 7 и 9 очков соответственно. Бонусы народа и черты прибавляются после расчёта стоимости.</p></details>'+'<div id="stats" class="fields"></div>',4)+
+ field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
+ field('Характеристики и порог выживания','<h2>Распределение характеристик</h2><div id="score-tools"></div><details class="folio stat-guide" open><summary>Как работают характеристики и покупка очков</summary><div class="folio-grid"><section><strong>1. Значение и модификатор</strong><p>Значение отражает возможности героя. К броску d20 прибавляется модификатор: (значение − 10) ÷ 2 с округлением вниз.</p><div class="row"><span>8–9 · −1</span><span>10–11 · 0</span><span>12–13 · +1</span><span>14–15 · +2</span><span>16–17 · +3</span></div></section><section><strong>2. Покупка очков</strong><p>Все шесть характеристик начинаются с 8. Доступно 27 очков. Повышение до 13 стоит по 1 очку за шаг. Переход к 14 и 15 стоит по 2 очка. Базовое значение ограничено 15, затем прибавляются бонусы народа и черты.</p></section></div><strong>3. За что отвечает каждая характеристика в Остмарке</strong><div class="folio-grid folio-triple"><p><b>Сила</b> — ближний бой, Атлетика и переносимый вес.</p><p><b>Ловкость</b> — стрельба, защита, инициатива, скрытность и маскировка чар.</p><p><b>Телосложение</b> — хиты, выносливость и порог шока.</p><p><b>Интеллект</b> — алхимия, расследование, знания и магия книжников.</p><p><b>Мудрость</b> — внимательность, выживание, медицина и божественная магия.</p><p><b>Харизма</b> — переговоры, обман, запугивание и магия бардов.</p></div></details>'+'<div id="stats" class="fields"></div>',4)+
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
- field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги','Рубленое серебро (унции)'].map((name,i)=>label(name,'<input type="number" min="0" step="any" data-coin="'+i+'" value="'+s.coins[i]+'">')))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
+ field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>label(name,'<input type="number" min="0" step="any" data-coin="'+i+'" value="'+s.coins[i]+'">')))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
  field('Вера и секрет','<div id="faith-cards"></div>'+fields(input('motivation','Мировоззрение / мотивация'),input('goal','Личная цель'))+'<p id="faith-note" class="muted"></p><details><summary>Личный секрет</summary>'+area('secret','Что скрывает персонаж')+'<button data-action="secret" type="button">Случайный секрет</button></details>',7)+
+ field('Личность и портрет',fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map((_,i)=>[i,'Герб '+(i+1)]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div>',8)+
  '<section data-wizard-panel="8" id="wizard-parchment" class="wizard-parchment"></section>'+
- field('Боевой блок','<p id="battle"></p>'+fields(input('hp','Текущие хиты','number','min="0"'),input('temp','Временные хиты','number','min="0"'),input('hitDice','Оставшиеся кости хитов','number','min="0" max="15"'),input('deadOk','Спасброски от смерти · успехи','number','min="0" max="3"'),input('deadFail','Спасброски от смерти · провалы','number','min="0" max="3"'),input('exhaustion','Истощение','number','min="0" max="6"'))+'<div class="fields">'+Object.entries(app.conditions).map(([name,tip])=>'<div title="'+esc(tip)+'">'+check(name,'data-condition="'+esc(name)+'"',name==='Истощён'?s.exhaustion>0:s.conditions[name])+'<details><summary>Правило</summary>'+esc(tip)+'</details></div>').join('')+'</div>',8)+
  '<footer class="wizard-controls row"><button type="button" id="wizard-back">Назад</button><span id="wizard-progress" aria-live="polite"></span><button type="button" id="wizard-next" class="wizard-primary">Далее</button></footer>'+
  field('Заметки, заклинания и способности',fields(area('slots','Заметки о ячейках'),area('notes','Связи, долги, клятвы'))+'<div class="row"><button data-action="json">Скачать JSON</button><button data-action="import">Загрузить JSON</button><button data-action="print">Печать / Сохранить в PDF</button><input type="file" id="json-file" accept=".json,application/json" hidden></div>',8)+'</div><aside id="wizard-summary" class="card wizard-summary" aria-label="Сводка персонажа"></aside></div></div>';
  const status=message=>{root.querySelector('#save-state').textContent=message};
@@ -87,14 +106,14 @@ app.renderSheet = root => {
   const list=xs=>'<ul>'+xs.filter(Boolean).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
   root.querySelector('#ancestry').innerHTML='<div class="folio"><div class="kicker">Выбранный народ · '+esc(m?.continent||race.continent)+'</div><h3>'+esc(m?.name||race.name)+'</h3><p>'+esc(m?.description||race.details[0])+'</p><p>'+esc(m?.home||'')+'</p><div class="row">'+tag('Скорость '+race.speed+' фт.')+tag(m?.vision?'Тёмное зрение '+m.vision+' фт.':'Обычное зрение')+tag(race.languages)+'</div>'+fields(lang,plus,minor)+(race.id===0?fields(dropdown('raceSkill','Бонусный навык',[['','Выбрать'],...choices(skills.map(([n])=>n))]),dropdown('raceTool','Инструмент или транспорт',[['','Выбрать'],...choices(['Инструменты кузнеца','Инструменты плотника','Инструменты кожевника','Набор травника','Сухопутный транспорт','Водный транспорт'])])):'')+'<div class="folio-grid"><div class="folio positive"><strong>Дары и особенности</strong>'+list([race.traits])+'</div><div class="folio negative"><strong>Уязвимости и помехи</strong>'+list(m?.flaws||[m?.relations])+'</div></div></div>';
   root.querySelector('#estate-cards').innerHTML=tiles(app.estates.map(x=>tile('estate',x.id,x.name,brief('Грамотность: '+x.literacyLabel)+brief(x.socialText),tag(x.silver+' сг'))));
-  root.querySelector('#background-cards').innerHTML=tiles(app.backgrounds.map(x=>tile('background',x,x,brief(app.backgroundNotes[x]||''))));
+  root.querySelector('#background-cards').innerHTML=tiles(app.backgrounds.map(x=>tile('background',x,x,brief(app.creationRules.aliases[x]?.[1]||app.backgroundNotes[x]||'')+brief(app.creationRules.aliases[x]?app.backgroundNotes[app.creationRules.aliases[x][0]]||'':''))));
   root.querySelector('#class-cards').innerHTML=tiles(app.classes.map(x=>{const [tone,description]=law(x);return tile('className',x,x,brief('Кость хитов: 1к'+app.hitDice[x]+' · Навыков: '+app.classGuide[x].count),'<span class="law-dot '+tone+'" title="'+esc(description)+'" aria-label="'+esc(description)+'"></span>',tone)}),true);
   const [tone,lawText]=law(s.className in app.classGuide?s.className:'Воин');
-  root.querySelector('#class-law').innerHTML='<div class="folio"><h3>'+esc(s.className)+'</h3><p class="'+tone+'">'+esc(lawText)+'</p>'+fields('<div class="folio">Спасброски: '+esc(guide.saves.map(i=>stats[i]).join(', '))+'</div>',dropdown('archetype','Планируемый архетип',[['','Выбрать'],...choices(guide.archetypes)]))+(guide.spell>=0||s.arcaneSubclass?'<div class="folio"><strong>Магические параметры и маскировка чар</strong><p>Базовая характеристика: '+esc(stats[guide.spell>=0?guide.spell:3])+'. При скрытом колдовстве — Ловкость рук или Обман.</p>'+tiles(['Заговор · Сл 11','1-й круг · Сл 13','2-й круг · Сл 14','Вербальный компонент · помеха'].map(x=>'<span class="folio">'+x+'</span>'))+'</div>':'')+'</div>';
+  root.querySelector('#class-law').innerHTML='<div class="folio"><h3>'+esc(s.className)+'</h3><p class="'+tone+'">'+esc(lawText)+'</p>'+fields('<div class="folio">Спасброски: '+esc(guide.saves.map(i=>stats[i]).join(', '))+'</div>',dropdown('archetype','Планируемый архетип',[['','Выбрать'],...choices(guide.archetypes)]))+'<p>Оружие: '+esc(classWeapons[s.className]||'Простое оружие')+'</p><p>Доспехи: '+esc(({Воин:'Все доспехи и щиты',Паладин:'Все доспехи и щиты',Следопыт:'Лёгкие, средние и щиты',Варвар:'Лёгкие, средние и щиты',Алхимик:'Лёгкие, средние и щиты','Клирик Света':'Лёгкие, средние и щиты','Друид Старой Веры':'Лёгкие, средние и неметаллические щиты',Плут:'Лёгкие',Бард:'Лёгкие',Колдун:'Лёгкие'})[s.className]||'Без владения доспехами')+'</p>'+(guide.spell>=0||s.arcaneSubclass?'<div class="folio"><strong>Магические параметры и маскировка чар</strong><p>Базовая характеристика: '+esc(stats[guide.spell>=0?guide.spell:3])+'. При скрытом колдовстве — Ловкость рук или Обман.</p>'+tiles(['Заговор · Сл 11','1-й круг · Сл 13','2-й круг · Сл 14','Вербальный компонент · помеха'].map(x=>'<span class="folio">'+x+'</span>'))+'</div>':'')+'</div>';
   root.querySelector('#score-tools').innerHTML='<div class="folio"><strong>Приоритет для класса «'+esc(s.className)+'»</strong><p>'+esc(guide.primary.map(i=>stats[i]).join(' и '))+'</p><button data-action="allocate" type="button" class="wizard-primary">Распределить 27 очков под мой класс</button></div><div class="row folio-filters">'+[['point','Покупка очков (27)'],['standard','Стандартный набор'],['manual','Ручной ввод']].map(([k,v])=>tile('mode',k,v)).join('')+'</div>';
   const estate=app.estates.find(x=>x.id===s.estate);
-  const known=[...new Set([race.languages,s.language].filter(Boolean))];
-  root.querySelector('#language-panel').innerHTML='<p>'+esc(estate?.literacyLabel||'Грамотность зависит от сословия.')+'</p><div class="row">'+known.map(tag).join('')+'</div><p>Свободный слот можно потратить на новый язык или на чтение и письмо на известном языке.</p>'+fields(dropdown('language','Свободный язык',[['','Выбрать'],...choices(app.extraLanguages)]),dropdown('literacy','Обучение грамоте',[['','Нет'],...choices(race.languages.split(/,|\s\+\s/).map(x=>x.trim()).filter(x=>x&&!/любой/i.test(x)))]));
+  
+  root.querySelector('#language-panel').innerHTML='<p>'+esc(estate?.literacyLabel||'Грамотность зависит от сословия.')+'</p><div class="row">'+nativeLanguages().map(tag).join('')+'</div><p>Доступно слотов: '+languageLimit()+'. Один слот даёт новый язык или грамотность на известном языке.</p>'+fields(...Array.from({length:languageLimit()},(_,i)=>label('Свободный слот № '+(i+1),'<select data-language="'+i+'">'+select([['','Выбрать'],...languageOptions().filter(([v])=>v===s.languageSlots[i]||!s.languageSlots.includes(v))],s.languageSlots[i]||'')+'</select>')));
   root.querySelector('#feat-cards').innerHTML=tiles([tile('feat','','Без черты'),...app.feats.map(x=>{const f=app.featGuide[x.id];return tile('feat',x.id,x.name,brief('Требование: '+(f.req||'нет'))+brief(f.desc||x.desc),f.custom?tag('Авторская'):'')})]);
   const feat=app.featGuide[s.feat], featKeys=['str','dex','con','int','wis','cha'];
   root.querySelector('#feat-note').innerHTML=feat?.statChoices?.length?'<div class="folio">'+dropdown('featAttribute','Характеристика +1',[[-1,'Выбрать'],...feat.statChoices.map(k=>[featKeys.indexOf(k),stats[featKeys.indexOf(k)]])])+'</div>':'';
@@ -104,31 +123,41 @@ app.renderSheet = root => {
  function writeStats(){
   const race=app.races[s.race], values=app.calculate(s);
   const cost=s.scores.reduce((total,n)=>total+(app.cost[n-8]||0),0);
-  const mode=s.mode==='standard'?select(app.standard.map(n=>[n,n]),0):'';
+
   const guide=app.classGuide[s.className];
   const controls=stats.map((name,i)=>{
-   const base=s.scores[i], point=s.mode==='point';
+   const base=s.scores[i];
    const adj=(delta,text,disabled)=>'<button type="button" data-adjust="'+i+'" data-delta="'+delta+'" aria-label="'+name+' '+text+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
-   const input=point?'<div class="row score-adjust">'+adj(-1,'−',base<=8)+'<span>База: '+base+'<small>Цена: '+app.cost[base-8]+' очк.</small></span>'+adj(1,'+',base>=15||cost+app.cost[base-7]-app.cost[base-8]>27)+'</div>':mode?'<select aria-label="'+name+'" data-score="'+i+'">'+select(app.standard.map(n=>[n,n]),base)+'</select>':'<input aria-label="'+name+'" type="number" data-score="'+i+'" min="1" max="30" value="'+base+'">';
-   return '<div class="folio score-card '+(guide?.primary.includes(i)?'priority':'')+'"><div class="score-heading"><strong>'+name+'</strong><output>'+values.totals[i]+'</output></div>'+(guide?.primary.includes(i)?'<small>Важно классу</small>':'')+input+'<div class="score-foot">База '+base+' · Народ '+bonus(values.bonuses[i])+(s.featAttribute===i&&values.featBonus?' · Черта +1':'')+' · Мод '+bonus(values.modifiers[i])+' '+roll('d20','1d20',name,values.modifiers[i])+'</div></div>';
+   const input='<div class="row score-adjust">'+adj(-1,'−',base<=8)+'<span>База: '+base+'<small>Цена: '+app.cost[base-8]+' очк.</small></span>'+adj(1,'+',base>=15||cost+app.cost[base-7]-app.cost[base-8]>27)+'</div>';
+   return '<div class="folio score-card '+(guide?.primary.includes(i)?'priority':'')+'"><div class="score-heading"><strong>'+name+'</strong><output>'+values.totals[i]+'</output></div>'+(guide?.primary.includes(i)?'<small>Важно классу</small>':'')+input+'<div class="score-foot">База '+base+' · Народ '+bonus(values.bonuses[i])+(s.featAttribute===i&&values.featBonus?' · Черта +1':'')+' · Мод '+bonus(values.modifiers[i])+' '+roll('d20','1d20',name,values.modifiers[i],'check')+'</div></div>';
   });
   root.querySelector('#stats').innerHTML=(s.mode==='point'?'<p class="wide point-count">Осталось '+(27-cost)+' из 27 очков.</p>':'')+'<div class="wide">'+tiles(controls,true)+'</div><div class="wide">'+tiles(['Максимум хитов · '+(values.hp??'—'),'Порог шока · '+Math.floor((values.hp||0)/2)+' урона','Отдых · 8 ч. в лагере / 3 дня в городе'].map(x=>'<div class="folio">'+x+'</div>'),true)+'</div>';
  }
  function writeSkills(){
-  const d=app.calculate(s);
-  const rows=(entries,save)=>entries.map(([name,i],j)=>{
-   const level=save?Number(saveTrained(i)):trained(name,j);
+  const d=app.calculate(s), picks=picked(), fixed=fixedSkills(), limit=skillLimit();
+  const expertise=skills.filter(([name],i)=>trained(name,i)===2).length;
+  const rows=skills.map(([name,i],j)=>{
+   const level=trained(name,j), locked=fixed.has(j), disabled=locked||!pool().includes(j)||(!picks.includes(j)&&picks.length>=limit);
+   const exp=s.className==='Плут'&&level>0&&(level===2||expertise<2);
    const b=d.modifiers[i]+d.proficiency*level;
-   return '<tr><td>'+esc(name)+'</td><td>'+check('Владение',(save?'data-save':'data-skill')+'="'+(save?i:j)+'"',level>0)+'</td><td>'+(save?'—':check('Компетентность','data-expert="'+j+'"',level===2))+'</td><td>'+roll(bonus(b),'1d20',name,b)+'</td></tr>';
+   return '<tr><td>'+esc(name)+'</td><td>'+check(locked?'От народа / ремесла':'Владение','data-skill="'+j+'" '+(disabled?'disabled':''),level>0)+'</td><td>'+(s.className==='Плут'?check('Компетентность','data-expert="'+j+'" '+(exp?'':'disabled'),level===2):'—')+'</td><td>'+roll(bonus(b),'1d20',name,b,'check')+'</td></tr>';
   }).join('');
-  root.querySelector('#skills').innerHTML='<table><thead><tr><th>Проверка</th><th>Владение</th><th>Компетентность</th><th>Бонус</th></tr></thead><tbody>'+rows(skills,false)+'<tr><th colspan="4">Спасброски</th></tr>'+rows(stats.map((name,i)=>[name,i]),true)+'</tbody></table>';
+  root.querySelector('#skills').innerHTML='<p>Навыки класса '+picks.length+' / '+limit+(s.className==='Плут'?' · Компетентность '+expertise+' / 2':'')+'</p><table><thead><tr><th>Проверка</th><th>Владение</th><th>Компетентность</th><th>Бонус</th></tr></thead><tbody>'+rows+'</tbody></table>';
  }
+ const classWeapons={Воин:'Простое и воинское оружие',Следопыт:'Простое и воинское оружие',Паладин:'Простое и воинское оружие',Варвар:'Простое и воинское оружие',Плут:'Простое оружие, ручные арбалеты, длинные мечи, рапиры, короткие мечи',Бард:'Простое оружие, ручные арбалеты, длинные мечи, рапиры, короткие мечи',Монах:'Простое оружие, короткие мечи','Друид Старой Веры':'Дубинки, кинжалы, дротики, дреколье, булавы, посохи, ятаганы, серпы, пращи, копья','Маг-отступник':'Кинжалы, дротики, пращи, посохи, лёгкие арбалеты',Чародей:'Кинжалы, дротики, пращи, посохи, лёгкие арбалеты'};
+ const hasWeapon=item=>{
+  const text=classWeapons[s.className]||'Простое оружие';
+  if(text.includes('воинское'))return true;
+  const name=item.name.toLowerCase();
+  if(/кинжал|нож|копьё|посох|лёгкий арбалет|палица|булава|дротик|праща|ручной топор|короткий лук/.test(name))return text.startsWith('Простое')||text.includes('Кинжалы')&&/кинжал|дротик|праща|посох|лёгкий арбалет/.test(name)||s.className==='Друид Старой Веры'&&/кинжал|копьё|посох|булава|дротик|праща/.test(name);
+  return /короткий меч|рапира|длинный меч|ручной арбалет/.test(name)&&(/^(Плут|Бард)$/.test(s.className)||s.className==='Монах'&&name.includes('короткий меч'));
+ };
  function writeItems(){
   root.querySelector('#items').innerHTML=s.inventory.map((i,n)=>{
    const action=(key,title)=>'<button data-action="'+key+'" data-item="'+n+'">'+title+'</button>';
-   const weapon=i.kind==='weapon';
+   const weapon=i.kind==='weapon'&&i.wear!==2;
    const d=app.calculate(s), ranged=Boolean(i.ammo), mod=d.modifiers[ranged?1:0];
-   return '<article class="card"><div class="row"><strong>'+esc(i.name)+'</strong><small>'+esc(kinds[i.kind]||'Предмет')+'</small>'+action('subtract','−1')+'<output>'+esc(i.qty)+'</output>'+action('plus','+1')+action('remove','Убрать')+'</div><p>'+esc(i.description)+' '+esc(i.properties)+'</p>'+fields(label('Вес единицы (фунты)','<input type="number" min="0" step="any" data-weight="'+n+'" value="'+esc(i.weight)+'">'),['armor','shield'].includes(i.kind)?check('Надето','data-worn="'+n+'"',i.worn):'',weapon?check('Владение','data-weapon="'+n+'"',i.trained):'')+(weapon?'<div class="row">'+roll('Атака','1d20',i.name,mod+(i.trained?d.proficiency:0))+(i.damage?roll('Урон '+i.damage,i.damage,i.name,mod):'')+'</div>':'')+(ranged?'<div class="row"><span>'+esc(i.ammo)+' · '+(Number(i.rounds)||0)+'</span>'+action('fire','−1 выстрел')+action('recover','+1 подобрать')+action('refill','Пополнить колчан')+'</div>':'')+'</article>';
+   return '<article class="card"><div class="row"><strong>'+esc(i.name)+'</strong><small>'+esc(kinds[i.kind]||'Предмет')+'</small>'+action('subtract','−1')+'<output>'+esc(i.qty)+'</output>'+action('plus','+1')+action('remove','Убрать')+'</div><p>'+esc(i.description)+' '+esc(i.properties)+'</p>'+fields(label('Вес единицы (фунты)','<input type="number" min="0" step="any" data-weight="'+n+'" value="'+esc(i.weight)+'">'),['armor','shield'].includes(i.kind)?check('Надето','data-worn="'+n+'"',i.worn):'',weapon?'':'')+(weapon?'<div class="row">'+roll('Атака','1d20',i.name,mod+(hasWeapon(i)?d.proficiency:0)-(i.wear===1?1:0),'attack')+(i.damage?roll('Урон '+i.damage,i.damage,i.name,mod-(i.wear===1?1:0)):'')+'</div>':'')+(ranged?'<div class="row"><span>'+esc(i.ammo)+' · '+(Number(i.rounds)||0)+'</span>'+action('fire','−1 выстрел')+action('recover','+1 подобрать')+action('refill','Пополнить колчан')+'</div>':'')+'</article>';
   }).join('');
  }
  function numbers(){
@@ -147,10 +176,29 @@ app.renderSheet = root => {
   const mini='<dl class="mini-attributes">'+shortStats.map((n,i)=>'<div><dt>'+n+'</dt><dd>'+d.totals[i]+'<small>'+bonus(d.modifiers[i])+'</small></dd></div>').join('')+'</dl>';
   const attributes='<dl class="wizard-metrics wizard-attributes">'+stats.map((name,i)=>'<div><dt>'+name+'</dt><dd>'+d.totals[i]+' <small>('+bonus(d.modifiers[i])+')</small></dd></div>').join('')+'</dl>';
   root.querySelector('#wizard-summary').innerHTML='<div class="kicker">Сводка персонажа · '+s.level+' уровень</div><h2>'+esc(s.name||'Безымянный путник')+'</h2><p>'+esc([ancestry.name,s.className].join(' · '))+'</p>'+metricCards+mini+'<dl class="ledger">'+[['Сословие',estate?.name],['Ремесло',s.background],['Вера',s.faith],['Скорость',d.speed+' фт.'],['Кошель',s.coins[1]+' зк, '+s.coins[0]+' сг, '+s.coins[2]+' мп'],['Вес',d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.']].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v||'—')+'</dd></div>').join('')+'</dl><button type="button" data-step="8" class="wizard-primary summary-link">Открыть полный лист персонажа</button>';
-  const seal='<span class="wax-seal" aria-hidden="true">✥</span>';
-  root.querySelector('#wizard-parchment').innerHTML='<div class="kicker">Лист персонажа Тарруса</div><h2>'+esc(s.name||'Без имени')+'</h2><p>'+esc(identity)+'</p>'+'<div class="parchment-seal">'+seal+portrait+'</div>'+metricCards+attributes+'<p>'+esc([estate?.name,s.background,s.faith,s.goal].filter(Boolean).join(' · '))+'</p>'+
-   '<p><strong>Языки</strong> · '+esc([ancestry.languages,s.language].filter(Boolean).join(', '))+'</p>'+
-   '<div class="folio-grid"><section class="folio"><h3>Навыки и спасброски</h3><ul>'+skills.map(([name,i],k)=>'<li>'+esc(name)+' <b>'+bonus(d.modifiers[i]+d.proficiency*trained(name,k))+'</b></li>').join('')+'</ul><p>'+esc(app.classGuide[s.className]?.saves.map(i=>stats[i]).join(', ')||'')+'</p></section><section class="folio"><h3>Снаряжение</h3><ul>'+s.inventory.filter(i=>i.qty>0).map(i=>'<li>'+esc(i.name)+' × '+esc(i.qty)+'</li>').join('')+'</ul><p>Вес '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.</p><h3>Дары народа</h3><p>'+esc(ancestry.traits)+'</p><h3>Черта</h3><p>'+esc(app.featGuide[s.feat]?.name||'—')+'</p><h3>Вера и цель</h3><p>'+esc([s.faith,s.goal].filter(Boolean).join(' · ')||'—')+'</p></section></div>';
+  const exhaustionEffects=['Нет штрафов истощения','Помеха на проверки характеристик','Скорость вдвое меньше','Помеха на атаки и спасброски','Максимум хитов вдвое меньше','Скорость равна 0','Смерть персонажа'];
+  const hpNow=s.exhaustion>=6?0:Math.min(d.hp??0,s.hp===''?d.hp??0:Number(s.hp)||0);
+  const marker=(kind,count,max)=>Array.from({length:max},(_,i)=>'<button type="button" data-track="'+kind+'" data-value="'+(i+1)+'" aria-pressed="'+(i<count)+'">'+(kind==='deadFail'?'☠ ':'')+(i+1)+'</button>').join(' ');
+  const box=(title,body)=>'<section class="folio"><h3>'+title+'</h3>'+body+'</section>';
+  const stepButton=(action,text)=>'<button type="button" data-action="'+action+'">'+text+'</button>';
+  const gearList=s.inventory.flatMap((item,i)=>{
+   if(item.qty<=0)return [];
+   const wear=item.wear||0, relevant=['weapon','armor','shield'].includes(item.kind);
+   return ['<li class="gear-ledger"><div><strong>'+esc(item.name)+'</strong> × '+esc(item.qty)+'<br><small>'+esc([item.worn?'Надето':'',item.damage?'Урон '+item.damage:'',item.ac?'КД '+item.ac:'',item.weight!=null?item.weight+' фн.':'',wear===2?'Сломано':''].filter(Boolean).join(' · '))+'</small></div>'+(relevant?'<div class="row">Износ '+[1,2].map(n=>'<button type="button" data-wear="'+i+'" data-value="'+n+'" aria-pressed="'+(n<=wear)+'">'+n+'</button>').join('')+'</div>':'')+'</li>'];
+  }).join('');
+  const saves=stats.map((name,i)=>'<li><span>'+(saveTrained(i)?'● ':'○ ')+esc(name)+'</span>'+roll(bonus(d.modifiers[i]+(saveTrained(i)?d.proficiency:0)),'1d20',name,d.modifiers[i]+(saveTrained(i)?d.proficiency:0),'save')+'</li>').join('');
+  const skillRows=skills.map(([name,i],j)=>'<li><span>'+(trained(name,j)?'● ':'○ ')+esc(name)+'</span>'+roll(bonus(d.modifiers[i]+d.proficiency*trained(name,j)),'1d20',name,d.modifiers[i]+d.proficiency*trained(name,j),'check')+'</li>').join('');
+  const cls=app.classGuide[s.className], spellIndex=cls?.spell>=0?cls.spell:s.arcaneSubclass?3:-1;
+  const spell=spellIndex>=0?box('Магия и маскировка чар','<p>'+stats[spellIndex]+' · Сл спасброска '+(8+d.proficiency+d.modifiers[spellIndex])+' · Бонус атаки '+bonus(d.proficiency+d.modifiers[spellIndex])+'</p><p>Маскировка чар: заговор — Сл 11, 1-й круг — Сл 13, 2-й круг — Сл 14. При вербальном компоненте рядом со свидетелями — помеха.</p>'):'';
+  const identityLine=[ancestry.name,s.className+(s.archetype?' («'+s.archetype+'»)':''),'1-й уровень',s.gender,s.age?'Возраст: '+s.age:''].filter(Boolean).join(' · ');
+  const abilityData=[ancestry.traits,app.backgroundNotes[s.background]||app.creationRules.aliases[s.background]?.[1],app.featGuide[s.feat]?.desc].filter(Boolean);
+  const danger=app.raceGuide.find(r=>r.name===ancestry.name||r.name.startsWith(ancestry.name+' ('))?.flaws||[];
+  const listText=items=>'<ul>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+  root.querySelector('#wizard-parchment').innerHTML='<header class="parchment-header"><div class="kicker">'+esc(s.lawPlace)+' · Подорожный лист Тарруса</div><h2>'+esc(s.name||'Безымянный путник')+'</h2><p>'+esc(identityLine)+'</p><div class="row">'+[estate?.name,s.background,s.faith].filter(Boolean).map(tag).join('')+'</div><div class="parchment-seal"><span class="wax-seal">I ур.</span>'+portrait+'</div></header>'+
+   '<div class="folio-grid">'+box('Право на оружие в городе','<p>'+esc(estate?.weaponLaw||'Выберите сословие.')+'</p>')+box('Языки и грамотность','<p>'+esc([...nativeLanguages(),...s.languageSlots.filter(Boolean).map(v=>v.startsWith('read:')?v.slice(5)+' (чтение и письмо)':v.slice(4))].join(' · '))+'</p><small>'+esc(estate?.literacyLabel||'')+'</small>')+'</div>'+
+   '<div class="battle-grid">'+box('Класс доспеха','<output>'+d.ac+'</output>')+box('Инициатива','<output>'+bonus(d.modifiers[1]+(s.feat==='alert'?5:0))+'</output><p>Скорость '+d.speed+' фт.</p>')+box('Текущие / максимальные хиты (1к'+d.die+')','<div class="row hp-track">'+stepButton('hp-down','−')+'<output>'+hpNow+' / '+d.hp+'</output>'+stepButton('hp-up','+')+'</div>'+fields(input('temp','Временные хиты','number','min="0"'))+'<div class="row">'+stepButton('short-rest','Короткий отдых · 8 ч.')+stepButton('long-rest','Долгий отдых · 3 дня')+'</div><p>Кости хитов: '+(s.hitDice===''?1:s.hitDice)+' / 1</p>'+(s.hitDice===0?'':stepButton('spend-hit-die','Потратить кость хитов')))+box('Порог шока','<output>'+Math.floor(d.hp/2)+'</output><p>Спасбросок Тел. Сл 15</p>')+'</div>'+
+   '<div class="folio-grid folio-triple">'+box('Истощение',marker('exhaustion',s.exhaustion,6)+' '+stepButton('clear-exhaustion','Сброс')+'<p>'+esc(exhaustionEffects.slice(s.exhaustion?1:0,s.exhaustion+1).join(' · '))+'</p>')+box('Затяжные провалы смерти',marker('deadFail',s.deadFail,3)+' '+stepButton('short-rest','Отдых (сброс)')+'<p>Лечение в бою сохраняет провалы.</p>')+box('Активные тяжёлые травмы',input('injury','Запись о травме'))+'</div>'+
+   '<div class="sheet-columns"><div>'+attributes+box('Спасброски','<ul class="score-ledger">'+saves+'</ul>')+box('Навыки · пассивная внимательность '+(10+d.modifiers[4]+d.proficiency*trained('',12)-(s.exhaustion>=1?5:0)),'<ul class="score-ledger">'+skillRows+'</ul>')+'</div><div>'+box('Оружие, доспехи и метки износа','<p>1 метка: −1 · 2 метки: сломано</p><ul class="gear-list">'+gearList+'</ul><p>Кошель '+esc(d.funds)+' сг · Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.</p>')+'<div class="folio-grid">'+box('Дары и особенности',listText(abilityData))+box('Уязвимости и помехи',listText(danger))+'</div>'+spell+box('Внешность, цель и тайный секрет','<p>'+esc(s.goal||s.motivation||'—')+'</p>'+stepButton('toggle-secret',s.secretHidden?'Показать секрет':'Скрыть секрет')+'<p'+(s.secretHidden?' hidden':'')+'>'+esc(s.secret||'—')+'</p>')+'</div></div>';
   root.querySelector('#class-note').textContent=app.classNotes[s.className] || '';
   root.querySelector('#background-note').textContent=app.backgroundNotes[s.background] || '';
   const archetype={Воин:'Мистический рыцарь',Плут:'Мистический ловкач'}[s.className];
@@ -160,12 +208,11 @@ app.renderSheet = root => {
   root.querySelector('#spell-slots').innerHTML=available.some(Boolean)?
    '<h3>'+(s.className==='Колдун'?'Ячейки магии договора':'Ячейки заклинаний')+'</h3>'+fields(...available.map((total,i)=>total?label('Круг '+(i+1)+' · максимум '+total,'<input type="number" min="0" max="'+total+'" value="'+remaining(i+1,total)+'" data-spell="'+(i+1)+'">'):''))
    :'<p class="muted">На этом уровне ячеек заклинаний нет.</p>';
-  root.querySelector('#battle').textContent='КБ '+d.ac+' · Скорость '+(s.exhaustion>=5?0:s.exhaustion>=2?Math.floor(d.speed/2):d.speed)+' фт. · Максимум хитов '+(d.hp==null?'—':s.exhaustion>=4?Math.max(1,Math.floor(d.hp/2)):d.hp);
   root.querySelector('#funds').textContent='Капитал '+d.funds.toLocaleString('ru-RU')+' сг';
   root.querySelector('#load').innerHTML='<p class="load-caption">Вес монет: '+d.coinWeight.toLocaleString('ru-RU')+' фн. · '+(d.weight>d.capacity?'Перегруз':d.weight>d.capacity*2/3?'Предельная нагрузка':d.weight>d.capacity/3?'Тяжёлая нагрузка':'Нормальная нагрузка')+'</p><label>Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фунтов'+(d.weight>d.capacity?' · перегруз':'')+(d.missing?' · вес части предметов не указан':'')+'<progress max="'+Math.max(1,d.capacity)+'" value="'+Math.max(0,d.weight)+'"></progress></label>';
 
  }
- function refresh(){writeStats();writeSkills();writeItems();numbers()}
+ function refresh(){normalizePicks();writeStats();writeSkills();writeItems();numbers()}
  refresh();stepTo(s.step);save();
  root.oninput=e=>{
   const t=e.target,k=t.dataset.field;
@@ -200,12 +247,11 @@ app.renderSheet = root => {
    if(k==='archetype')s.arcaneSubclass=/^Мистический (рыцарь|ловкач)/.test(v);
    if(k==='literacy'&&v)s.language='';
    if(k==='language'&&v)s.literacy='';
-   if(k==='className'&&v!==s.className){s.arcaneSubclass=false;s.hitDie='';root.querySelector('[data-field="hitDie"]').value=''}
+   if(k==='className'&&v!==s.className){s.arcaneSubclass=false;s.hitDie=''}
    if(k==='race')s.minor=app.races[v].asi[1]??1;
    if(k==='plus'&&v===Number(s.minor))s.minor=(v+1)%6;
    s[k]=v;
    if(t.type==='number')t.value=v;
-   if(k==='exhaustion')root.querySelector('[data-condition="Истощён"]').checked=v>0;
    refresh();save();return;
   }
   if(t.dataset.spell!==undefined){
@@ -219,9 +265,12 @@ app.renderSheet = root => {
    else if(s.mode==='point'){const scores=[...s.scores];scores[i]=Math.min(15,Math.max(8,next));if(scores.reduce((sum,x)=>sum+app.cost[x-8],0)<=27)s.scores=scores}
    else s.scores[i]=Math.max(1,Math.min(30,next));
   }
-  if(t.dataset.skill!==undefined)s.skills[t.dataset.skill]=t.checked?1:0;
-  if(t.dataset.expert!==undefined)s.skills[t.dataset.expert]=t.checked?2:1;
-  if(t.dataset.save!==undefined)s.saves[t.dataset.save]=t.checked;
+  if(t.dataset.language!==undefined){
+   const i=Number(t.dataset.language), value=t.value;
+   if(i<languageLimit()&&(!value||languageOptions().some(([v])=>v===value))&&(!value||!s.languageSlots.includes(value)||s.languageSlots[i]===value))s.languageSlots[i]=value;
+  }
+  if(t.dataset.skill!==undefined){const i=Number(t.dataset.skill);if(!fixedSkills().has(i)&&pool().includes(i)&&(!t.checked||picked().includes(i)||picked().length<skillLimit()))s.skills[i]=t.checked?1:0}
+  if(t.dataset.expert!==undefined){const i=Number(t.dataset.expert);if(s.className==='Плут'&&trained('',i)>0&&(!t.checked||skills.filter((_,k)=>trained('',k)===2).length<2))s.skills[i]=t.checked?2:picked().includes(i)?1:0}
   if(t.dataset.condition!==undefined){
    if(t.dataset.condition==='Истощён'){s.exhaustion=t.checked?Math.max(1,s.exhaustion):0;root.querySelector('[data-field="exhaustion"]').value=s.exhaustion}
    else s.conditions[t.dataset.condition]=t.checked;
@@ -238,6 +287,10 @@ app.renderSheet = root => {
   s.inventory.push(i);e.target.reset();writeItems();numbers();save();
  };
  root.onclick=e=>{
+  const track=e.target.closest('[data-track]');
+  if(track){const key=track.dataset.track, n=Number(track.dataset.value);s[key]=s[key]===n?n-1:n;const max=app.calculate(s).hp;if(s.hp!==''&&s.hp>max)s.hp=max;refresh();save();return}
+  const wear=e.target.closest('[data-wear]');
+  if(wear){const item=s.inventory[Number(wear.dataset.wear)], n=Number(wear.dataset.value);if(item)item.wear=item.wear===n?n-1:n;refresh();save();return}
   const adjust=e.target.closest('[data-adjust]');
   if(adjust&&s.mode==='point'){
    const i=Number(adjust.dataset.adjust), delta=Number(adjust.dataset.delta), next=s.scores[i]+delta;
@@ -250,7 +303,7 @@ app.renderSheet = root => {
    const {pick,value}=choice.dataset;
    if(pick==='race'){s.race=Number(value);s.minor=app.races[s.race].asi[1]??1}
    else if(pick==='className'&&value!==s.className){s.className=value;s.archetype='';s.arcaneSubclass=false;s.hitDie='';root.querySelector('[data-field="hitDie"]').value=''}
-   else if(pick==='mode'&&value!==s.mode){s.mode=value;if(value!=='manual')s.scores=value==='standard'?[...app.standard]:Array(6).fill(8)}
+ 
    else if(pick==='feat'){s.feat=value;s.featAttribute=-1}
    else if(['estate','background','faith'].includes(pick))s[pick]=value;
    refresh();save();return;
@@ -277,6 +330,13 @@ app.renderSheet = root => {
   case 'fire':i.rounds=Math.max(0,(i.rounds||0)-1);break;
   case 'recover':i.rounds=(i.rounds||0)+1;break;
   case 'refill':i.rounds=Math.max(i.rounds||0,20);break;
+  case 'hp-up':
+  case 'hp-down':{const d=app.calculate(s);if(s.exhaustion>=6)return;if(b.dataset.action==='hp-down'&&s.temp>0){s.temp--;break}s.hp=Math.max(0,Math.min(d.hp,(s.hp===''?d.hp:Number(s.hp)||0)+(b.dataset.action==='hp-up'?1:-1)));break}
+  case 'spend-hit-die':{const d=app.calculate(s);if(s.hitDice===0||s.exhaustion>=6)return;const current=s.hp===''?d.hp:Number(s.hp)||0;if(current>=d.hp)return;s.hitDice=0;s.hp=Math.min(d.hp,current+Math.max(1,1+Math.floor(Math.random()*d.die)+d.modifiers[2]));break}
+  case 'clear-exhaustion':s.exhaustion=0;break;
+  case 'short-rest':s.deadFail=0;if(s.className==='Колдун')s.spentSlots={};break;
+  case 'long-rest':s.deadFail=0;s.exhaustion=Math.max(0,s.exhaustion-1);s.hp='';s.temp=0;s.hitDice='';s.spentSlots={};s.injury='';break;
+  case 'toggle-secret':s.secretHidden=!s.secretHidden;break;
   case 'secret':s.secret=app.secretPresets[Math.floor(Math.random()*app.secretPresets.length)];root.querySelector('[data-field="secret"]').value=s.secret;save();return;
   case 'estate-grant':{const estate=app.estates.find(x=>x.id===s.estate);if(!estate||s.estatePaid)return;s.coins[0]+=estate.silver;s.estatePaid=true;root.querySelector('[data-coin="0"]').value=s.coins[0];numbers();save();return}
   case 'allocate':{const plan=[...(app.classGuide[s.className]?.plan||app.standard)];s.mode='point';s.scores=plan.reduce((sum,v)=>sum+app.cost[v-8],0)<=27?plan:[15,14,13,10,10,10];refresh();save();return}
@@ -285,7 +345,7 @@ app.renderSheet = root => {
   case 'print': {
    const d=app.calculate(s), race=app.races[s.race];
    const section=(title,lines)=>'<section class="print-section"><h2>'+title+'</h2>'+lines.map(t=>'<div>'+esc(t)+'</div>').join('')+'</section>';
-   app.printSheet('<h1>'+esc(s.name||'Лист персонажа')+'</h1>'+portrait+'<p>'+esc([race.name,s.className,'уровень '+s.level,s.gender,s.age,app.estates.find(x=>x.id===s.estate)?.name,s.background,s.faith,s.motivation,s.goal].filter(Boolean).join(' · '))+'</p>'+section('Характеристики',stats.map((n,i)=>n+' '+d.totals[i]+' ('+bonus(d.modifiers[i])+')'))+section('Бой',['КБ '+d.ac+' · Скорость '+d.speed+' фт. · Мастерство '+bonus(d.proficiency),'Хиты '+(s.hp===''?'—':s.hp)+' / '+(d.hp??'—')+' · Временные '+s.temp,'Истощение '+s.exhaustion+' · Спасброски от смерти '+s.deadOk+' / '+s.deadFail,...Object.keys(s.conditions).filter(k=>s.conditions[k])])+section('Навыки и спасброски',[...skills.map(([n,i],j)=>n+' '+bonus(d.modifiers[i]+d.proficiency*trained(n,j))),...stats.map((n,i)=>n+' · спасбросок '+bonus(d.modifiers[i]+(saveTrained(i)?d.proficiency:0)))])+section('Инвентарь',s.inventory.map(i=>i.name+' × '+i.qty+(i.worn?' · надето':'')+(i.ammo?' · '+i.ammo+' '+(i.rounds||0):'')).concat(['Капитал '+d.funds+' сг','Вес '+d.weight+' / '+d.capacity+' фунтов']))+section('Способности и заметки',[race.traits,s.language,app.feats.find(x=>x.id===s.feat)?.name,s.training,s.abilities,...app.spellSlots(s).flatMap((total,i)=>total?['Круг '+(i+1)+' · осталось '+remaining(i+1,total)+' из '+total]:[]),s.slots,s.notes].filter(Boolean)));
+   app.printSheet('<h1>'+esc(s.name||'Лист персонажа')+'</h1>'+portrait+'<p>'+esc([race.name,s.className,'уровень '+s.level,s.gender,s.age,app.estates.find(x=>x.id===s.estate)?.name,s.background,s.faith,s.motivation,s.goal].filter(Boolean).join(' · '))+'</p>'+section('Характеристики',stats.map((n,i)=>n+' '+d.totals[i]+' ('+bonus(d.modifiers[i])+')'))+section('Бой',['КБ '+d.ac+' · Скорость '+d.speed+' фт. · Мастерство '+bonus(d.proficiency),'Хиты '+(s.exhaustion>=6?0:Math.min(d.hp,s.hp===''?d.hp:s.hp))+' / '+(d.hp??'—')+' · Временные '+s.temp,'Истощение '+s.exhaustion+' · Спасброски от смерти '+s.deadOk+' / '+s.deadFail,...Object.keys(s.conditions).filter(k=>s.conditions[k])])+section('Навыки и спасброски',[...skills.map(([n,i],j)=>n+' '+bonus(d.modifiers[i]+d.proficiency*trained(n,j))),...stats.map((n,i)=>n+' · спасбросок '+bonus(d.modifiers[i]+(saveTrained(i)?d.proficiency:0)))])+section('Инвентарь',s.inventory.map(i=>i.name+' × '+i.qty+(i.worn?' · надето':'')+(i.ammo?' · '+i.ammo+' '+(i.rounds||0):'')).concat(['Капитал '+d.funds+' сг','Вес '+d.weight+' / '+d.capacity+' фунтов']))+section('Способности и заметки',[race.traits,...s.languageSlots.filter(Boolean).map(v=>v.slice(v.indexOf(':')+1)),app.feats.find(x=>x.id===s.feat)?.name,s.training,s.abilities,...app.spellSlots(s).flatMap((total,i)=>total?['Круг '+(i+1)+' · осталось '+remaining(i+1,total)+' из '+total]:[]),s.slots,s.notes].filter(Boolean)));
    return;
   }}
   writeItems();numbers();save();

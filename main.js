@@ -69,7 +69,7 @@ document.addEventListener('click',e=>{
   if(!wiki.open)wiki.showModal();
  }
  if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.sheet.step=1;app.save();location.hash='sheet'}
- if(btn.dataset.roll)app.roll(btn.dataset.roll,btn.dataset.label||btn.textContent,Number(btn.dataset.mod)||0);
+ if(btn.dataset.roll)app.roll(btn.dataset.roll,btn.dataset.label||btn.textContent,Number(btn.dataset.mod)||0,btn.dataset.disadvantage==='true');
 });
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 route();

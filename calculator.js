@@ -23,17 +23,19 @@ app.calculate = sheet => {
   const totals = sheet.scores.map((n,i)=>n+bonuses[i]+(i===sheet.featAttribute?featBonus:0));
   const modifiers = totals.map(n=>Math.floor((n-10)/2));
   const proficiency = 2+Math.floor((sheet.level-1)/4);
-  const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0);
-  const shield = sheet.inventory.find(i=>i.kind==='shield' && i.worn && i.qty>0);
+  const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0 && i.wear!==2);
+  const shield = sheet.inventory.find(i=>i.kind==='shield' && i.worn && i.qty>0 && i.wear!==2);
   const dex = modifiers[1];
-  const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Number(shield.ac)||0:0);
-  const speed = race.speed-(race.id!==5 && armor?.armor==='heavy' && totals[0]<Number(armor.strength)?10:0);
-  const coinWeight=(sheet.coins[0]+sheet.coins[1]+sheet.coins[2])/50+sheet.coins[3]/16;
+  const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Number(shield.ac)||0:0)-(armor?.wear===1?1:0)-(shield?.wear===1?1:0);
+  const baseSpeed = race.speed-(race.id!==5 && armor?.armor==='heavy' && totals[0]<Number(armor.strength)?10:0);
+  const coinWeight=(sheet.coins[0]+sheet.coins[1]+sheet.coins[2])/50;
   const weight = sheet.inventory.reduce((sum,i)=>sum+(Number(i.weight)||0)*(Number(i.qty)||0),coinWeight);
   const missing = sheet.inventory.some(i=>i.qty>0 && (i.weight==null || i.weight===''));
-  const funds = sheet.coins[0]+sheet.coins[1]*10+sheet.coins[2]/10+sheet.coins[3]*5;
-  const die = Number(sheet.hitDie) || app.hitDice[sheet.className];
-  const hp = die ? Math.max(1,die+modifiers[2])+(sheet.level-1)*Math.max(1,Math.floor(die/2)+1+modifiers[2]) : null;
+  const funds = sheet.coins[0]+sheet.coins[1]*10+sheet.coins[2]/10;
+  const die = app.hitDice[sheet.className];
+  const baseHp = die ? Math.max(1,die+modifiers[2])+(sheet.level-1)*Math.max(1,Math.floor(die/2)+1+modifiers[2]) : null;
+  const hp=baseHp&&sheet.exhaustion>=4?Math.max(1,Math.floor(baseHp/2)):baseHp;
+  const speed=sheet.exhaustion>=5?0:sheet.exhaustion>=2?Math.floor(baseSpeed/2):baseSpeed;
   return {die,featBonus,coinWeight,totals,modifiers,bonuses,proficiency,ac,speed,weight,missing,funds,hp,capacity:totals[0]*15};
 };
 app.conditions = {
