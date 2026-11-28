@@ -18,7 +18,9 @@ app.calculate = sheet => {
     if (first >= 0 && first < 6) bonuses[first] += 2;
     if (second >= 0 && second < 6) bonuses[second] += 1;
   }
-  const totals = sheet.scores.map((n,i)=>n+bonuses[i]);
+  const featKeys=['str','dex','con','int','wis','cha'];
+  const featBonus=app.featGuide?.[sheet.feat]?.statChoices?.includes(featKeys[sheet.featAttribute])?1:0;
+  const totals = sheet.scores.map((n,i)=>n+bonuses[i]+(i===sheet.featAttribute?featBonus:0));
   const modifiers = totals.map(n=>Math.floor((n-10)/2));
   const proficiency = 2+Math.floor((sheet.level-1)/4);
   const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0);
@@ -26,12 +28,13 @@ app.calculate = sheet => {
   const dex = modifiers[1];
   const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Number(shield.ac)||0:0);
   const speed = race.speed-(race.id!==5 && armor?.armor==='heavy' && totals[0]<Number(armor.strength)?10:0);
-  const weight = sheet.inventory.reduce((sum,i)=>sum+(Number(i.weight)||0)*(Number(i.qty)||0),0);
+  const coinWeight=(sheet.coins[0]+sheet.coins[1]+sheet.coins[2])/50+sheet.coins[3]/16;
+  const weight = sheet.inventory.reduce((sum,i)=>sum+(Number(i.weight)||0)*(Number(i.qty)||0),coinWeight);
   const missing = sheet.inventory.some(i=>i.qty>0 && (i.weight==null || i.weight===''));
   const funds = sheet.coins[0]+sheet.coins[1]*10+sheet.coins[2]/10+sheet.coins[3]*5;
   const die = Number(sheet.hitDie) || app.hitDice[sheet.className];
   const hp = die ? Math.max(1,die+modifiers[2])+(sheet.level-1)*Math.max(1,Math.floor(die/2)+1+modifiers[2]) : null;
-  return {die,totals,modifiers,bonuses,proficiency,ac,speed,weight,missing,funds,hp,capacity:totals[0]*15};
+  return {die,featBonus,coinWeight,totals,modifiers,bonuses,proficiency,ac,speed,weight,missing,funds,hp,capacity:totals[0]*15};
 };
 app.conditions = {
  'Отравлен':'Помеха на атаки и проверки характеристик.',
