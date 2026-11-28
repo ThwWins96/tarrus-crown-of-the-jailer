@@ -1,6 +1,6 @@
 (() => {
 const app = TarrusApp, key = 'tarrus.characters.v1';
-const blank = () => ({name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'standard',scores:[15,14,13,12,10,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0,0],notes:'',abilities:'',slots:'',training:''});
+const blank = () => ({step:0,estate:'',faith:'',secret:'',goal:'',feat:'',language:'',name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'standard',scores:[15,14,13,12,10,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0,0],notes:'',abilities:'',slots:'',training:''});
 app.normalize = value => {
   if (!value || typeof value !== 'object' || !Array.isArray(value.scores) || value.scores.length !== 6 || !value.scores.every(Number.isFinite)) throw Error('Некорректный лист персонажа');
   const sheet = blank();

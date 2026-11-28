@@ -68,7 +68,7 @@ document.addEventListener('click',e=>{
   document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+p.details.map(d=>'<p>'+linked(d)+'</p>').join('');
   if(!wiki.open)wiki.showModal();
  }
- if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.save();location.hash='sheet'}
+ if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.sheet.step=1;app.save();location.hash='sheet'}
  if(btn.dataset.roll)app.roll(btn.dataset.roll,btn.dataset.label||btn.textContent,Number(btn.dataset.mod)||0);
 });
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
