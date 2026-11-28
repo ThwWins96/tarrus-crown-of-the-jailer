@@ -1,0 +1,1 @@
+@media(prefers-reduced-motion:no-preference){button,.cta,nav a{transition:background .16s,color .16s,transform .16s}dialog[open]{animation:slide .2s ease-out}@keyframes slide{from{transform:translateX(20px);opacity:0}}}

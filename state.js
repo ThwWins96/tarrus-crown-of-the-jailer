@@ -1,0 +1,39 @@
+(() => {
+const app = TarrusApp, key = 'tarrus.characters.v1';
+const blank = () => ({name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'standard',scores:[15,14,13,12,10,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0,0],notes:'',abilities:'',slots:'',training:''});
+app.normalize = value => {
+  if (!value || typeof value !== 'object' || !Array.isArray(value.scores) || value.scores.length !== 6 || !value.scores.every(Number.isFinite)) throw Error('Некорректный лист персонажа');
+  const sheet = blank();
+  for (const key of Object.keys(sheet)) {
+    const field = value[key], fallback = sheet[key];
+    if (typeof field === typeof fallback && field !== null && Array.isArray(field) === Array.isArray(fallback)) sheet[key] = field;
+  }
+  for (const key of ['hp','hitDice']) if (Number.isFinite(value[key])) sheet[key] = Math.max(0,Math.trunc(value[key]));
+  sheet.race = app.races[sheet.race]?.id ?? 0;
+  sheet.level = Math.max(1, Math.min(15, Math.trunc(sheet.level)));
+  sheet.inventory = sheet.inventory.filter(item => item && typeof item.name === 'string').map(item => {
+    const preset = app.equipment.find(entry => entry.id === item.id);
+    return preset && (item.weight == null || item.weight === '') ? {...item,weight:preset.weight} : item;
+  });
+  sheet.coins = [0,1,2,3].map(i => Math.max(0, Number(sheet.coins[i]) || 0));
+  return sheet;
+};
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+const load = id => { try { return app.normalize(saved.slots?.[id]); } catch { return blank(); } };
+app.slot = [0,1,2,3,4].includes(saved.active) ? saved.active : 0;
+app.sheet = load(app.slot);
+app.save = () => {
+  saved.slots ||= {};
+  saved.active = app.slot;
+  saved.slots[app.slot] = app.sheet;
+  try { localStorage.setItem(key, JSON.stringify(saved)); return true; } catch { return false; }
+};
+app.switchSlot = id => { app.save(); app.slot = id; app.sheet = load(id); app.save(); };
+app.download = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(app.sheet,null,2)], {type:'application/json'}));
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = 'tarrus-character.json'; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+})();
