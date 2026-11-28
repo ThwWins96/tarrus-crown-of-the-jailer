@@ -65,6 +65,20 @@
     showDay();
   }
 
+  const reader = document.createElement('dialog');
+  reader.className = 'atlas-reader';
+  reader.innerHTML = '<form method="dialog"><button type="submit" autofocus aria-label="Закрыть карточку">×</button></form><div class="atlas-reader-page"></div>';
+  document.body.append(reader);
+  const readerPage = reader.querySelector('.atlas-reader-page');
+  let restoreContent;
+  reader.addEventListener('close', () => {
+    restoreContent?.();
+    restoreContent = undefined;
+  });
+  reader.addEventListener('click', event => {
+    if (event.target === reader) reader.close();
+  });
+
   let catalogObserver;
   function addCardCovers() {
     catalogObserver?.disconnect();
@@ -75,10 +89,12 @@
       scope.querySelectorAll('article.card').forEach((card, index) => {
         const title = card.querySelector('h3,h2');
         if (!title || card.querySelector('.atlas-card-details')) return;
-        const disclosure = document.createElement('details');
+        const disclosure = document.createElement('div');
         disclosure.className = 'atlas-card-details';
-        const cover = document.createElement('summary');
+        const cover = document.createElement('button');
+        cover.type = 'button';
         cover.className = 'atlas-card-cover';
+        cover.setAttribute('aria-haspopup', 'dialog');
         const art = document.createElement('span');
         art.className = 'atlas-card-art';
         art.setAttribute('aria-hidden', 'true');
@@ -94,10 +110,27 @@
         cover.append(art, label);
         const content = document.createElement('div');
         content.className = 'atlas-card-content';
+        content.hidden = true;
         const relic = card.querySelector('.relic-trigger');
         content.append(...[...card.childNodes].filter(node => node !== relic));
         disclosure.append(cover, content);
         card.prepend(disclosure);
+        cover.addEventListener('click', () => {
+          if (reader.open) return;
+          const dice = document.querySelector('#dice');
+          const hasRolls = content.querySelector('#custom-roll');
+          reader.setAttribute('aria-label', label.textContent);
+          readerPage.append(content);
+          if (hasRolls && dice) reader.append(dice);
+          content.hidden = false;
+          readerPage.scrollTop = 0;
+          restoreContent = () => {
+            content.hidden = true;
+            disclosure.append(content);
+            if (hasRolls && dice) document.body.append(dice);
+          };
+          reader.showModal();
+        });
       });
     }
     coverCards(root);
@@ -107,12 +140,12 @@
     }
     root.querySelectorAll('.rules-index button').forEach((button, index) => {
       button.addEventListener('click', () => {
-        const details = root.querySelector('.rules-section-' + index + ' details.atlas-card-details');
-        if (details) details.open = true;
+        root.querySelector('.rules-section-' + index + ' .atlas-card-cover')?.click();
       }, {capture: true});
     });
   }
   function decorate() {
+    if (reader.open) reader.close();
     addSheetControls();
     addSkyControls();
     addCardCovers();

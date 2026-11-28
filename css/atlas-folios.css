@@ -175,7 +175,7 @@
   .atlas-card-cover > span:last-child { padding-inline:.75rem; }
   .atlas-card-art {
     display:block;
-    aspect-ratio:1.2;
+    height:clamp(5.75rem,11vw,8rem);
     background:#18243a url("../theme-star-tiles.png") var(--tile-x,0%) var(--tile-y,0%)/400% 300% no-repeat;
     border-bottom:1px solid #a47c44;
   }
@@ -200,7 +200,7 @@
   body :is(button,.cta):not(.wiki-link,.folio-choice) {
     border:1px solid #b38a51;
     border-radius:5px;
-    background:#162138 url("../atlas-button.jpg") center/100% 100% no-repeat;
+    background:#162138;
     color:#fff0c8;
     text-shadow:0 1px 2px #0b1020;
   }
@@ -210,7 +210,7 @@
     box-shadow:inset 0 0 0 2px #fbd69a;
   }
   body button:not(.wiki-link,.folio-choice):disabled { opacity:.55; }
-  body .wizard .folio-choice { background-image:url("../atlas-button.jpg"); background-size:100% 100%; }
+  
 
   body[data-sheet-style] #wizard-parchment {
     background:#f2e2c3 url("../atlas-parchment.jpg") center/100% 100% no-repeat;
@@ -227,13 +227,70 @@
 @media screen {
   body[data-theme=star-atlas][data-page=world] .hero a.cta,
   body[data-theme=star-atlas][data-page=world] .hero a.cta:first-child {
-    background:#162138 url("../atlas-button.jpg") center/100% 100% no-repeat;
+    background:#162138;
     color:#fff0c8;
   }
   body .wizard button.wizard-primary,
   body #wizard-parchment button:not(.wiki-link,.folio-choice) {
-    background-image:url("../atlas-button.jpg");
-    background-size:100% 100%;
+
+
     color:#fff0c8;
+  }
+}
+
+@media screen {
+  body :is(button,.cta):not(.wiki-link,.atlas-card-cover),
+  body #wizard-parchment button:not(.wiki-link) {
+    border:5px solid #b38a51;
+    border-image:url("../atlas-button.jpg") 24 55 / 5px stretch;
+  }
+  body .wizard .folio-choice { padding:.8rem; }
+  body main .atlas-card-cover {
+    width:100%;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    color:inherit;
+    text-shadow:none;
+  }
+  body main .atlas-card-cover:hover { background:#af814321; }
+  .atlas-reader {
+    width:min(54rem,calc(100vw - 2rem));
+    max-width:none;
+    max-height:calc(100dvh - 2rem);
+    padding:0;
+    border:5px double #ad844b;
+    border-radius:.65rem;
+    background:#f5e7ca;
+    color:#292034;
+    box-shadow:0 1rem 4rem #0009;
+  }
+  .atlas-reader[open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
+  .atlas-reader::backdrop { background:#080d1bba; }
+  .atlas-reader > form {
+    display:flex;
+    justify-content:flex-end;
+    padding:.55rem .75rem;
+    background:#162138;
+  }
+  .atlas-reader > form button { min-width:2.5rem; font-size:1.25rem; padding:0 .4rem; }
+  .atlas-reader-page { overflow:auto; scrollbar-gutter:stable; }
+  .atlas-reader-page .atlas-card-content { padding:clamp(1rem,4vw,2.25rem); }
+  .atlas-reader :is(.wiki-link,a) { color:#653d22; }
+  .atlas-reader :is(.folio, .race-lore) { color:#f4e9d4; }
+  .atlas-reader .race-lore .wiki-link { color:#f6cf91; }
+  .atlas-reader input { color:#fff0c8; }
+  .atlas-reader h3:first-child { margin-top:0; }
+}
+
+@media screen {
+  .observatory-moon.pale,.observatory-moon.ember {
+    background:transparent url("../atlas-moons.png") 0 0/200% 100% no-repeat;
+    box-shadow:none;
+  }
+  .observatory-moon.pale { filter:drop-shadow(0 0 .6rem #efe4be80); }
+  .observatory-moon.ember {
+    background-position:100% 0;
+    filter:drop-shadow(0 0 .45rem #eb665483);
   }
 }
