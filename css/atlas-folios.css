@@ -1,0 +1,125 @@
+@media screen {
+  body[data-theme=star-atlas] .mast {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;
+    column-gap:clamp(.6rem,1.6vw,1.4rem);
+    padding:.65rem clamp(.65rem,2vw,1.75rem);
+  }
+  [data-theme=star-atlas] .mast #nav { justify-content:center; gap:.15rem; }
+  [data-theme=star-atlas] .mast #nav a { padding:.42rem .48rem; font-size:.88rem; }
+  [data-theme=star-atlas] .mast .site-tools { margin:0; flex-wrap:nowrap; align-items:end; }
+  [data-theme=star-atlas] .mast .site-tools button { padding:.3rem .5rem; }
+  [data-theme=star-atlas] .mast .brand { font-size:clamp(1rem,2vw,1.45rem); }
+  [data-theme=star-atlas] .mast a::before { margin-right:.28rem; color:#eac483; }
+  [data-theme=star-atlas] #nav [href="#world"]::before { content:"☀"; }
+  [data-theme=star-atlas] #nav [href="#atlas"]::before { content:"✥"; }
+  [data-theme=star-atlas] #nav [href="#races"]::before { content:"⚜"; }
+  [data-theme=star-atlas] #nav [href="#sheet"]::before { content:"✎"; }
+  [data-theme=star-atlas] #nav [href="#mechanics"]::before { content:"⚙"; }
+  [data-theme=star-atlas] #nav [href="#rules"]::before { content:"§"; }
+  [data-theme=star-atlas] #nav [href="#seal"]::before { content:"◈"; }
+
+  body[data-page=sheet] main { max-width:1440px; }
+  body[data-page=sheet] .wizard-workspace { grid-template-columns:minmax(0,1fr); }
+  .wizard-workspace > .wizard-summary { position:static; }
+  .wizard-workspace > .sheet { min-width:0; }
+  .wizard-workspace > .sheet > fieldset { padding:clamp(1rem,2.7vw,2.25rem); }
+  .wizard-workspace .wizard-summary { width:100%; }
+  .wizard-workspace .wizard-summary .wizard-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  [data-theme=star-atlas] .wizard-tabs button[data-icon]::before { content:attr(data-icon); }
+  [data-theme=star-atlas] .wizard-tabs button[data-step="0"]::before { content:"✦"; }
+  .folio-style { margin-left:auto; }
+
+  .observatory-scene,.sky-chart-toggle,.sky-range { display:none; }
+  [data-theme=star-atlas][data-page=world] .hero {
+    grid-template-columns:minmax(0,3fr) minmax(0,5fr);
+    align-items:stretch;
+    min-height:auto;
+    background:#f1e1bf;
+  }
+  [data-theme=star-atlas][data-page=world] .hero .sky { width:100%; align-self:stretch; display:grid; align-content:start; }
+  [data-theme=star-atlas] .observatory-scene {
+    display:block;
+    aspect-ratio:1.61;
+    background:var(--star-atlas-art,none) center/contain no-repeat #0d162a;
+  }
+  [data-theme=star-atlas] .sky:not(.show-orbits) canvas,
+  [data-theme=star-atlas] .sky.show-orbits .observatory-scene { display:none; }
+  [data-theme=star-atlas] .sky.show-orbits canvas { aspect-ratio:1.61; object-fit:contain; }
+  [data-theme=star-atlas] .sky .sky-controls {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:.5rem .7rem;
+    padding:.7rem;
+    background:#101a30;
+  }
+  [data-theme=star-atlas] .sky-controls label { flex:1 1 14rem; }
+  [data-theme=star-atlas] .sky-controls small { flex:1 1 100%; }
+  [data-theme=star-atlas] .sky-range { display:flex; gap:.35rem; }
+  [data-theme=star-atlas] .sky-chart-toggle { display:inline-block; }
+  [data-theme=star-atlas] .sky-controls input { accent-color:#deb46c; }
+
+  body[data-sheet-style] #wizard-parchment {
+    --folio-paper:#f1dfb8;
+    --folio-panel:#f7e8ca;
+    --folio-rule:#a5753f;
+    --folio-title:#733b27;
+    --folio-ink:#302117;
+    border:6px double var(--folio-rule);
+    background:radial-gradient(ellipse at top,#fff7de,var(--folio-paper));
+    color:var(--folio-ink);
+  }
+  body[data-sheet-style=manuscript] #wizard-parchment {
+    --folio-paper:#ebe4d5;
+    --folio-panel:#f9f3e4;
+    --folio-rule:#8b7454;
+    --folio-title:#293c66;
+    --folio-ink:#1c2941;
+    outline:1px solid #aa7f43;
+    outline-offset:3px;
+    background:repeating-linear-gradient(transparent 0 27px,#82725319 27px 28px),var(--folio-paper);
+  }
+  body[data-sheet-style] #wizard-parchment .parchment-header {
+    position:relative;
+    background:var(--folio-panel);
+    border:3px double var(--folio-rule);
+    padding:clamp(1rem,3vw,2rem);
+  }
+  body[data-sheet-style=manuscript] #wizard-parchment .parchment-header {
+    border-inline-start:clamp(10px,2vw,28px) solid #283651;
+    background:linear-gradient(90deg,#f5ead4 62%,#f5ead487),var(--star-atlas-art,none) right 38%/cover;
+  }
+  body[data-sheet-style] #wizard-parchment .parchment-header h2 { color:var(--folio-ink); }
+  body[data-sheet-style=manuscript] #wizard-parchment .parchment-header h2::first-letter { color:#864338; }
+  body[data-sheet-style] #wizard-parchment .folio {
+    background:var(--folio-panel);
+    color:var(--folio-ink);
+    border-color:var(--folio-rule);
+  }
+  body[data-sheet-style] #wizard-parchment .folio h3 { color:var(--folio-title); }
+  body[data-sheet-style=manuscript] #wizard-parchment .folio { border-radius:0; box-shadow:inset 4px 0 #b28b56; }
+  body[data-sheet-style=manuscript] #wizard-parchment button[aria-pressed=true],
+  body[data-sheet-style=manuscript] #wizard-parchment .wax-seal { background:#283651; color:#fff0c8; }
+  #wizard-parchment .battle-grid h3::before { display:block; font-size:1.55rem; }
+  #wizard-parchment .battle-grid > :nth-child(1) h3::before { content:"⛨"; }
+  #wizard-parchment .battle-grid > :nth-child(2) h3::before { content:"⚔"; }
+  #wizard-parchment .battle-grid > :nth-child(3) h3::before { content:"♡"; }
+  #wizard-parchment .battle-grid > :nth-child(4) h3::before { content:"✷"; }
+
+  @media(max-width:1000px) {
+    body[data-theme=star-atlas] .mast { grid-template-columns:minmax(0,1fr) auto; }
+    [data-theme=star-atlas] .mast #nav { grid-row:2; grid-column:1/-1; justify-content:flex-start; }
+  }
+  @media(max-width:740px) {
+    body[data-theme=star-atlas] .mast { row-gap:.4rem; }
+    [data-theme=star-atlas] .mast #nav a { font-size:.8rem; }
+    [data-theme=star-atlas][data-page=world] .hero { grid-template-columns:minmax(0,1fr); }
+    .folio-style { margin-left:0; }
+  }
+  @media(max-width:410px) {
+    body[data-theme=star-atlas] .mast { grid-template-columns:minmax(0,1fr); }
+    [data-theme=star-atlas] .mast #nav { grid-row:3; }
+  }
+}
