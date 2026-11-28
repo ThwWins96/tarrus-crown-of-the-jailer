@@ -116,18 +116,39 @@ const relics={
  atlas:['✥','Путь картографа','#matches','Отметь по порядку столицу Остмарка, её королевство и пролив, соединяющий воды Вальдена и Аскалона.',['Королевство Остмарк','Змеиный пролив','Остгард','Волчий пролив'],[2,0,1]],
  rules:['◈','Счёт менялы','.grid .card','Набери ровно 113 медных пфеннигов. Крона стоит 100 медных, грош — 10. Монеты можно выбирать несколько раз.',['Крона · 100','Грош · 10','Пфенниг · 1'],113]
 };
+const sealKey='tarrus.seal.v1';
+const fragments=new Set();
+try {
+ const saved=JSON.parse(localStorage.getItem(sealKey));
+ if(Array.isArray(saved))for(const id of saved)if(Object.hasOwn(relics,id))fragments.add(id);
+} catch {}
+const sealComplete=()=>fragments.size===Object.keys(relics).length;
+function collectFragment(id){
+ const found=fragments.has(id);
+ fragments.add(id);
+ if(!found)try{localStorage.setItem(sealKey,JSON.stringify([...fragments]))}catch{}
+ return !found;
+}
+function secretPage(){
+ main.innerHTML=heading('Зал трёх печатей')+'<article class="card seal-chamber"><div class="seal-symbol" aria-hidden="true">☾ ✥ ◈</div><h2>Печать собрана</h2><p>Под тремя знаками проступила строка старого картографа:</p><blockquote>«Смотри на небо, сверяй дорогу и считай свою сдачу. Тогда и дальний тракт приведёт домой».</blockquote><p>Ты нашёл все три пасхалки Тарруса.</p><a class="cta" href="#world">Вернуться к хроникам</a></article>';
+}
 const relicDialog=document.createElement('dialog');
 relicDialog.className='relic-dialog';
 relicDialog.setAttribute('aria-labelledby','relic-title');
 document.body.append(relicDialog);
-function playRelic(game){
- const [,title,,prompt,options,target]=game;
+function playRelic(id){
+ const [,title,,prompt,options,target]=relics[id];
  const sequence=Array.isArray(target);
  let progress=0;
- relicDialog.innerHTML='<form method="dialog" class="relic-close"><button aria-label="Закрыть мини-игру">×</button></form><h2 id="relic-title">'+esc(title)+'</h2><p>'+esc(prompt)+'</p><div class="row">'+options.map((name,i)=>'<button type="button" data-relic-choice="'+i+'">'+esc(name)+'</button>').join('')+'</div><p class="relic-message" aria-live="polite"></p><button type="button" data-relic-reset>Начать заново</button>';
+ relicDialog.innerHTML='<form method="dialog" class="relic-close"><button aria-label="Закрыть мини-игру">×</button></form><h2 id="relic-title">'+esc(title)+'</h2><p>'+esc(prompt)+'</p><div class="row">'+options.map((name,i)=>'<button type="button" data-relic-choice="'+i+'">'+esc(name)+'</button>').join('')+'</div><p class="relic-message" aria-live="polite"></p><button type="button" data-relic-reset>Начать заново</button><p class="relic-count" aria-live="polite"></p><button type="button" data-relic-secret hidden>Открыть тайный зал</button>';
  const choices=[...relicDialog.querySelectorAll('[data-relic-choice]')];
  const message=relicDialog.querySelector('.relic-message');
  const reset=relicDialog.querySelector('[data-relic-reset]');
+ const count=relicDialog.querySelector('.relic-count');
+ const secret=relicDialog.querySelector('[data-relic-secret]');
+ const updateCount=()=>{count.textContent='Фрагменты печати: '+fragments.size+' / 3';secret.hidden=!sealComplete()};
+ updateCount();
+ secret.onclick=()=>{relicDialog.close();location.hash='seal'};
  reset.onclick=()=>{progress=0;choices.forEach(button=>button.disabled=false);message.textContent='Загадка сброшена.';choices[0].focus()};
  choices.forEach((button,i)=>{button.onclick=()=>{
   if(sequence&&i!==target[progress]){
@@ -139,7 +160,12 @@ function playRelic(game){
   const goal=sequence?target.length:target;
   if(progress>=goal){
    message.textContent=progress>goal?'Перебор: '+progress+' мп. Начни заново.':sequence?'Печать открылась!':'Точный счёт! 113 мп.';
-   choices.forEach(b=>b.disabled=true);reset.focus();
+   if(progress===goal){
+    message.textContent+=collectFragment(id)?' Найден фрагмент печати.':' Этот фрагмент уже найден.';
+    updateCount();
+   }
+   choices.forEach(b=>b.disabled=true);
+   (sealComplete()?secret:reset).focus();
   }else message.textContent=(sequence?'Верно: ':'На столе: ')+progress+' / '+goal+(sequence?'':' мп.');
  }});
 }
@@ -148,17 +174,18 @@ function placeRelic(page){
  const game=relics[page],badge=document.createElement('button');
  badge.type='button';badge.className='relic-trigger';badge.textContent=game[0];
  badge.setAttribute('aria-label','Осмотреть знак: '+game[1]);
- badge.onclick=()=>{playRelic(game);relicDialog.showModal()};
+ badge.onclick=()=>{playRelic(page);relicDialog.showModal()};
  const anchor=main.querySelector(game[2]);
  if(page==="atlas"&&anchor)anchor.after(badge);
  else (anchor||main).append(badge);
 }
 
 function route(){
- const hash=location.hash.slice(1), page=Object.hasOwn(pages,hash)?hash:'world';
+ const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('');
- ({world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,sheet:()=>app.renderSheet(main)})[page]();
+ if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');
+ ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,sheet:()=>app.renderSheet(main)})[page]();
  placeRelic(page);
 }
 const wiki=document.querySelector('#wiki');

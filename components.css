@@ -101,3 +101,5 @@ body{background-color:var(--bg-void);background-image:radial-gradient(ellipse at
 .relic-trigger:hover,.relic-trigger:focus-visible{border-color:#8d704c;color:#f4d69c}
 .relic-dialog{width:min(34rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:clamp(1rem,4vw,2rem);border:3px double #b58a50;background:#231a14;color:#f0e4cd;border-radius:.65rem}
 .relic-dialog::backdrop{background:#100b09bf}.relic-dialog h2{margin-top:0;color:#e6bd7d}.relic-close{float:right;margin-left:.5rem}.relic-message{min-height:1.6em;color:#e5c585}.relic-dialog button:disabled{opacity:.55}
+
+.seal-chamber{max-width:42rem;text-align:center;margin:1.5rem auto}.seal-symbol{font-size:clamp(2rem,7vw,4rem);color:var(--accent-gold);letter-spacing:.18em}.seal-chamber blockquote{margin:1.4rem auto;font:1.25rem/1.5 var(--display);color:#e5c486}.relic-count{color:#d7bd94}
