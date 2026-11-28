@@ -25,11 +25,19 @@ function linked(text){
  return out+esc(text.slice(start));
 }
 const heading=(title,description='')=>'<h1>'+title+'</h1>'+(description?'<p class="muted">'+description+'</p>':'');
-const card=(p,more='')=>'<article class="card">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+p.details.map(d=>'<p>'+linked(d)+'</p>').join('')+more+'</article>';
+const raceGuide=p=>app.raceGuide.find(r=>r.name===p.name||r.name.startsWith(p.name+' ('));
+const powers=p=>{
+ const list=items=>'<ul>'+items.map(t=>'<li>'+linked(t)+'</li>').join('')+'</ul>';
+ const traits=typeof p.traits==='string'?p.traits.split(/, (?=[А-ЯЁ][^(),]+ \()/):Array.isArray(p.traits)?p.traits.map(t=>t.name+' — '+t.desc):[];
+ const guide=raceGuide(p);
+ return '<div class="race-lore"><section class="folio positive"><strong>Дары и способности</strong>'+list(traits)+'</section><section class="folio negative"><strong>Уязвимости и помехи</strong>'+list(guide?.flaws?.length?guide.flaws:[guide?.relations||'В справочнике уязвимости не указаны.'])+'</section></div>';
+};
+const paragraphs=p=>p.details.filter(d=>typeof p.id!=='number'||!/^Черты:/.test(d)).map(d=>'<p>'+linked(d)+'</p>').join('');
+const card=(p,more='')=>'<article class="card">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'')+more+'</article>';
 const select=(choices,chosen)=>choices.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(chosen)?' selected':'')+'>'+esc(label)+'</option>').join('');
 Object.assign(app,{esc,heading,select});
 function world(){
- main.innerHTML='<section class="hero"><div><div class="kicker">Хроники Тарруса</div><h1>Корона<br>Тюремщика</h1><p>'+linked('Король Казимир умер, не успев передать Корону Тюремщика принцу Алдрику. К зимнему солнцестоянию две луны сближаются, и печати Пепельного Склепа слабеют.')+'</p><div class="row"><a class="cta" href="#atlas">Открыть атлас</a><a class="cta" href="#sheet">Создать персонажа</a></div></div><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева, Кровавая Искра и печать Пепельного Склепа"></canvas><div class="sky-controls"><div class="kicker">Небо Тарруса</div><label>Дни до Зимнего Солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></section><h2>Хроники и космология</h2><section class="grid">'+passages.slice(app.atlas.length+app.races.length+app.religions.length).map(p=>card(p)).join('')+'</section><h2>Вера и закон о магии</h2><div class="grid">'+religions()+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.filter(d=>d.startsWith('Законы:'))})).join('')+'</div>';
+ main.innerHTML='<section class="hero"><div><div class="kicker">Хроники Тарруса</div><h1>Корона<br>Тюремщика</h1><p>'+linked('После смерти короля Казимира Остмарком управляет совет регентов. В небе над Таррусом Бледная Дева и Кровавая Искра сближаются к зимнему солнцестоянию.')+'</p><div class="row"><a class="cta" href="#atlas">Открыть атлас</a><a class="cta" href="#sheet">Создать персонажа</a></div></div><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева, Кровавая Искра и печать Пепельного Склепа"></canvas><div class="sky-controls"><div class="kicker">Небо Тарруса</div><label>Дни до Зимнего Солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></section><h2>Хроники и космология</h2><section class="grid">'+passages.slice(app.atlas.length+app.races.length+app.religions.length).map(p=>card(p)).join('')+'</section><h2>Вера и закон о магии</h2><div class="grid">'+religions()+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.filter(d=>d.startsWith('Законы:'))})).join('')+'</div>';
  const days=document.querySelector('#days');
  const draw=()=>{document.querySelector('#days-count').textContent=days.value;app.drawSky(document.querySelector('#sky'),Number(days.value))};days.oninput=draw;draw();
 }
@@ -48,9 +56,8 @@ function catalog(races){
 function rules(){
  main.innerHTML=heading('Правила и справочник мастера')+'<div class="grid"><article class="card"><h2>Экономика и цены</h2>'+app.economy.slice(0,9).concat(app.economy.slice(24)).map(t=>'<p>'+esc(t)+'</p>').join('')+'</article><article class="card"><h2>Генератор Остмарка</h2><button id="encounter">Случайная встреча</button> <button id="rumor">Случайный слух</button><p id="prompt" aria-live="polite">Генератор использует имена, места и конфликты из хроник и атласа.</p><h2>Сближение лун</h2><p>Бледная Дева следует 28-дневному циклу. Кровавая Искра сближается с ней к зимнему солнцестоянию.</p><a href="#world">Небо Тарруса</a></article><article class="card"><h2>Броски</h2><div class="row"><button data-roll="1d20">1d20</button><button data-roll="2d6">2d6</button></div><form id="custom-roll"><label>Формула урона<input name="formula" value="1d8" required pattern="[0-9]{1,2}[dD][0-9]{1,3}( *[+\\-] *[0-9]{1,3})?"></label><button>Бросить</button></form></article></div><h2>Закон о магии</h2><div class="grid">'+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.slice(-1)})).join('')+'</div>';
  const pick=list=>list[Math.floor(Math.random()*list.length)];
- const ost=app.atlas.find(p=>p.name==='Королевство Остмарк');
  document.querySelector('#encounter').onclick=()=>{document.querySelector('#prompt').textContent=pick(['Герцог Вольфганг Малькорн','Кардинал-Инквизитор Аврелий','Канцлер Генрих фон Вальд','Принц Алдрик','Купец Мартин с обозом','Стражники у ворот Брокенбурга'])};
- document.querySelector('#rumor').onclick=()=>{document.querySelector('#prompt').textContent=pick([ost.details.at(-1),...app.atlas.filter(p=>p.type==='Государства'&&p.continent==='Вальден').map(p=>p.details.find(t=>t.startsWith('Угроза:')))])};
+ document.querySelector('#rumor').onclick=()=>{document.querySelector('#prompt').textContent=pick(['На тракте к Остгарду видели обоз с железом и строевым лесом.','В Рейнхавене снова спорят о гильдейском налоге на магию.','Старые мореходы сверяют приливы по Бледной Деве.','На северных рынках меняют товары на серебро по весу.'])};
  document.querySelector('#custom-roll').onsubmit=e=>{e.preventDefault();app.roll(e.target.elements.formula.value,'Урон')};
 }
 function route(){
@@ -65,7 +72,7 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn)return;
  if(btn.dataset.wiki!==undefined){
   const p=passages[+btn.dataset.wiki];
-  document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+p.details.map(d=>'<p>'+linked(d)+'</p>').join('');
+  document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'');
   if(!wiki.open)wiki.showModal();
  }
  if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.sheet.step=1;app.save();location.hash='sheet'}

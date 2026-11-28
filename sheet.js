@@ -3,7 +3,7 @@ const app=TarrusApp;
 const {stats,skills}=app;
 const kinds={item:'Предмет',weapon:'Оружие',armor:'Броня',shield:'Щит',ammo:'Боеприпасы'};
 const steps=['Памятка новичка','Народ','Сословие и ремесло','Класс и магия','Характеристики','Навыки и языки','Снаряжение и вес','Вера и секрет','Лист персонажа'];
-const seals=['✦','☾','♜','◇','✧','♞','✶','♝'];
+const seals=[["Корона на червлени","#781e28","M23 32l11 7 6-13 6 13 11-7-5 19H28z M28 56h24"],["Серебряный месяц","#243754","M49 22a19 19 0 1 0 9 32 21 21 0 0 1-9-32z M58 22v12m-6-6h12"],["Башня пограничья","#283c36","M27 57V35h-4V24h8v7h5v-7h8v7h5v-7h8v11h-4v22z M37 57V45q3-6 6 0v12"],["Золотой шеврон","#643820","M20 51l20-23 20 23-6 5-14-16-14 16z M40 19v7m-4-4h8"],["Дубовый лист","#304b35","M29 57c10-7 6-14 4-18-3-5 1-10 6-7-2-8 5-12 9-6 6-3 10 2 7 7 6 5 2 12-5 10 2 8-5 11-11 7 M29 57l19-21"],["Сокол на лазури","#324363","M40 33 18 23l8 15 9 4-6 8 9-2 2 10 3-10 8 2-5-8 9-4 7-15-22 10z"],["Солнце на пурпуре","#52304f","M40 20v8m0 26v8M19 41h8m26 0h8M25 26l6 6m18 18 6 6m0-30-6 6M31 50l-6 6 M40 30a11 11 0 1 0 0 22 11 11 0 0 0 0-22z"],["Ключ на черни","#292728","M40 24a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M40 44v17m0-4h10m-10-6h7"]];
 app.renderSheet = root => {
  const {esc,heading,select}=app,s=app.sheet;
  let continent='';
@@ -41,7 +41,9 @@ app.renderSheet = root => {
  const bonus=n=>n>=0?'+'+n:String(n);
  const roll=(title,formula,name,mod=0,test='')=>'<button type="button" data-roll="'+esc(formula)+'" data-label="'+esc(name)+'" data-mod="'+mod+'"'+((test==='check'&&s.exhaustion>=1)||(test==='attack'&&s.exhaustion>=3)||(test==='save'&&s.exhaustion>=3)?' data-disadvantage="true"':'')+'>'+esc(title)+'</button>';
  function emblem(index){
-  return '<svg class="portrait" viewBox="0 0 80 80" role="img" aria-label="Герб"><path fill="#1a161d" stroke="#c59b5f" d="M7 7H73V45Q72 63 40 74Q8 63 7 45Z"/><path d="M14 14H66V45Q66 58 40 67Q14 58 14 45Z" fill="none" stroke="#c59b5f55"/><text x="40" y="47" text-anchor="middle" fill="#e6bd80" font-size="34">'+seals[index]+'</text></svg>';
+  const [name,color,figure]=seals[index]||seals[0];
+  const shield='M10 10H70V40Q68 61 40 74 12 61 10 40Z';
+  return '<svg class="portrait heraldic-shield" viewBox="0 0 80 80" role="img" aria-label="'+esc(name)+'"><path d="'+shield+'" fill="'+color+'" stroke="#b8874e" stroke-width="3"/><path d="M16 16h48v24Q62 56 40 68 18 56 16 40Z" fill="none" stroke="#e7c386" stroke-opacity=".7"/><path d="'+figure+'" fill="none" stroke="#f4d899" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  }
  const slotKey=(rank)=>s.className+'|'+rank;
  const remaining=(rank,total)=>Math.max(0,total-Math.min(total,Math.max(0,Math.trunc(Number(s.spentSlots[slotKey(rank)])||0))));
@@ -56,7 +58,7 @@ app.renderSheet = root => {
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
  field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>label(name,'<input type="number" min="0" step="any" data-coin="'+i+'" value="'+s.coins[i]+'">')))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
  field('Вера и секрет','<div id="faith-cards"></div>'+fields(input('motivation','Мировоззрение / мотивация'),input('goal','Личная цель'))+'<p id="faith-note" class="muted"></p><details><summary>Личный секрет</summary>'+area('secret','Что скрывает персонаж')+'<button data-action="secret" type="button">Случайный секрет</button></details>',7)+
- field('Личность и портрет',fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map((_,i)=>[i,'Герб '+(i+1)]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div>',8)+
+ field('Личность и портрет',fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map(([name],i)=>[i,name]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div>',8)+
  '<section data-wizard-panel="8" id="wizard-parchment" class="wizard-parchment"></section>'+
  '<footer class="wizard-controls row"><button type="button" id="wizard-back">Назад</button><span id="wizard-progress" aria-live="polite"></span><button type="button" id="wizard-next" class="wizard-primary">Далее</button></footer>'+
  field('Заметки, заклинания и способности',fields(area('slots','Заметки о ячейках'),area('notes','Связи, долги, клятвы'))+'<div class="row"><button data-action="json">Скачать JSON</button><button data-action="import">Загрузить JSON</button><button data-action="print">Печать / Сохранить в PDF</button><input type="file" id="json-file" accept=".json,application/json" hidden></div>',8)+'</div><aside id="wizard-summary" class="card wizard-summary" aria-label="Сводка персонажа"></aside></div></div>';

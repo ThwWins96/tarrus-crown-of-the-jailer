@@ -77,3 +77,4 @@ body{background-color:var(--bg-void);background-image:radial-gradient(ellipse at
     #wizard-parchment .folio-triple { grid-template-columns: minmax(0, 1fr); }
   }
 }
+.race-lore{display:grid;gap:.65rem;margin:1rem 0}.race-lore .folio ul{padding-left:1.2rem;margin:.45rem 0 0}.race-lore li+li{margin-top:.35rem}.heraldic-shield{border:0;filter:drop-shadow(0 2px 2px #0007)}
