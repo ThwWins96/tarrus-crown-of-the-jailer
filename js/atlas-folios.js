@@ -67,7 +67,7 @@
 
   const reader = document.createElement('dialog');
   reader.className = 'atlas-reader';
-  reader.innerHTML = '<form method="dialog"><button type="submit" autofocus aria-label="Закрыть карточку">×</button></form><div class="atlas-reader-page"></div>';
+  reader.innerHTML = '<form method="dialog"><button type="submit" aria-label="Закрыть карточку">×</button></form><div class="atlas-reader-page" tabindex="-1"></div>';
   document.body.append(reader);
   const readerPage = reader.querySelector('.atlas-reader-page');
   let restoreContent;
@@ -130,6 +130,7 @@
             if (hasRolls && dice) document.body.append(dice);
           };
           reader.showModal();
+          readerPage.focus({preventScroll: true});
         });
       });
     }
@@ -139,8 +140,12 @@
       catalogObserver.observe(catalog, {childList: true});
     }
     root.querySelectorAll('.rules-index button').forEach((button, index) => {
-      button.addEventListener('click', () => {
-        root.querySelector('.rules-section-' + index + ' .atlas-card-cover')?.click();
+      button.addEventListener('click', event => {
+        const cover = root.querySelector('.rules-section-' + index + ' .atlas-card-cover');
+        if (cover) {
+          event.stopImmediatePropagation();
+          cover.click();
+        }
       }, {capture: true});
     });
   }
