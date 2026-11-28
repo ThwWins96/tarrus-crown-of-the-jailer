@@ -28,26 +28,23 @@
 
   function addSkyControls() {
     const sky = root.querySelector('.hero .sky');
-    if (!sky || sky.querySelector('.sky-chart-toggle')) return;
+    if (!sky || sky.querySelector('.observatory-scene')) return;
     const slider = sky.querySelector('#days');
     const controls = sky.querySelector('.sky-controls');
     const scene = document.createElement('div');
     scene.className = 'observatory-scene';
     scene.setAttribute('role', 'img');
-    scene.setAttribute('aria-label', 'Обсерватория Тарруса над морем под двумя лунами');
+    scene.innerHTML = '<span class="observatory-moon pale" aria-hidden="true"></span><span class="observatory-moon ember" aria-hidden="true"></span>';
     sky.prepend(scene);
 
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'sky-chart-toggle';
-    toggle.setAttribute('aria-controls', 'sky');
-    toggle.setAttribute('aria-pressed', 'false');
-    toggle.textContent = 'Карта орбит';
-    toggle.onclick = () => {
-      const active = sky.classList.toggle('show-orbits');
-      toggle.setAttribute('aria-pressed', String(active));
-      toggle.textContent = active ? 'Обсерватория' : 'Карта орбит';
-    };
+    function showDay() {
+      const progress = 1 - Number(slider.value) / Number(slider.max);
+      scene.style.setProperty('--pale-x', (34 + progress * 12) + '%');
+      scene.style.setProperty('--pale-y', (32 - progress * 11) + '%');
+      scene.style.setProperty('--ember-x', (83 - progress * 30) + '%');
+      scene.style.setProperty('--ember-y', (34 - Math.sin(progress * Math.PI) * 15) + '%');
+      scene.setAttribute('aria-label', 'Обсерватория под Бледной Девой и Кровавой Искрой. До солнцестояния: ' + slider.value + ' дн.');
+    }
 
     const range = document.createElement('div');
     range.className = 'sky-range';
@@ -60,23 +57,65 @@
       button.onclick = () => {
         slider.value = String(Math.min(Number(slider.max), Math.max(Number(slider.min), Number(slider.value) + offset)));
         slider.dispatchEvent(new Event('input', {bubbles: true}));
-        sky.classList.add('show-orbits');
-        toggle.setAttribute('aria-pressed', 'true');
-        toggle.textContent = 'Обсерватория';
       };
       range.append(button);
     }
-    slider.addEventListener('input', () => {
-      sky.classList.add('show-orbits');
-      toggle.setAttribute('aria-pressed', 'true');
-      toggle.textContent = 'Обсерватория';
-    });
-    controls.append(range, toggle);
+    slider.addEventListener('input', showDay);
+    controls.append(range);
+    showDay();
   }
 
+  let catalogObserver;
+  function addCardCovers() {
+    catalogObserver?.disconnect();
+    if (!['world','atlas','races','mechanics','rules'].includes(document.body.dataset.page)) return;
+    const catalog = root.querySelector('#catalog');
+
+    function coverCards(scope) {
+      scope.querySelectorAll('article.card').forEach((card, index) => {
+        const title = card.querySelector('h3,h2');
+        if (!title || card.querySelector('.atlas-card-details')) return;
+        const disclosure = document.createElement('details');
+        disclosure.className = 'atlas-card-details';
+        const cover = document.createElement('summary');
+        cover.className = 'atlas-card-cover';
+        const art = document.createElement('span');
+        art.className = 'atlas-card-art';
+        art.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = title.textContent;
+        const page = document.body.dataset.page;
+        const tile = ({world: index % 4, mechanics: 4 + index % 3, rules: index === 2 ? 5 : 7})[page];
+        if (tile !== undefined) {
+          card.classList.add('chronicle-plate');
+          card.style.setProperty('--plate-x', (tile % 4) * 100 / 3 + '%');
+          card.style.setProperty('--plate-y', tile < 4 ? '0%' : '100%');
+        }
+        cover.append(art, label);
+        const content = document.createElement('div');
+        content.className = 'atlas-card-content';
+        const relic = card.querySelector('.relic-trigger');
+        content.append(...[...card.childNodes].filter(node => node !== relic));
+        disclosure.append(cover, content);
+        card.prepend(disclosure);
+      });
+    }
+    coverCards(root);
+    if (catalog) {
+      catalogObserver = new MutationObserver(() => coverCards(catalog));
+      catalogObserver.observe(catalog, {childList: true});
+    }
+    root.querySelectorAll('.rules-index button').forEach((button, index) => {
+      button.addEventListener('click', () => {
+        const details = root.querySelector('.rules-section-' + index + ' details.atlas-card-details');
+        if (details) details.open = true;
+      }, {capture: true});
+    });
+  }
   function decorate() {
     addSheetControls();
     addSkyControls();
+    addCardCovers();
   }
   decorate();
   window.addEventListener('hashchange', decorate);

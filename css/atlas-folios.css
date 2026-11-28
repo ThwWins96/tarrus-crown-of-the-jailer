@@ -31,7 +31,7 @@
   [data-theme=star-atlas] .wizard-tabs button[data-step="0"]::before { content:"✦"; }
   .folio-style { margin-left:auto; }
 
-  .observatory-scene,.sky-chart-toggle,.sky-range { display:none; }
+  .observatory-scene,.sky-range { display:none; }
   [data-theme=star-atlas][data-page=world] .hero {
     grid-template-columns:minmax(0,3fr) minmax(0,5fr);
     align-items:stretch;
@@ -44,9 +44,8 @@
     aspect-ratio:1.61;
     background:var(--star-atlas-art,none) center/contain no-repeat #0d162a;
   }
-  [data-theme=star-atlas] .sky:not(.show-orbits) canvas,
-  [data-theme=star-atlas] .sky.show-orbits .observatory-scene { display:none; }
-  [data-theme=star-atlas] .sky.show-orbits canvas { aspect-ratio:1.61; object-fit:contain; }
+  [data-theme=star-atlas] .sky canvas { display:none; }
+  /* The atlas uses the engraved observation scene. */
   [data-theme=star-atlas] .sky .sky-controls {
     display:flex;
     align-items:center;
@@ -58,7 +57,6 @@
   [data-theme=star-atlas] .sky-controls label { flex:1 1 14rem; }
   [data-theme=star-atlas] .sky-controls small { flex:1 1 100%; }
   [data-theme=star-atlas] .sky-range { display:flex; gap:.35rem; }
-  [data-theme=star-atlas] .sky-chart-toggle { display:inline-block; }
   [data-theme=star-atlas] .sky-controls input { accent-color:#deb46c; }
 
   body[data-sheet-style] #wizard-parchment {
@@ -121,5 +119,121 @@
   @media(max-width:410px) {
     body[data-theme=star-atlas] .mast { grid-template-columns:minmax(0,1fr); }
     [data-theme=star-atlas] .mast #nav { grid-row:3; }
+  }
+}
+
+@media screen {
+  [data-theme=star-atlas] .sky .observatory-scene {
+    position:relative;
+    overflow:hidden;
+    background:#0d162a url("../atlas-observatory.jpg") center/cover no-repeat;
+  }
+  [data-theme=star-atlas] .sky canvas { display:none; }
+  .observatory-moon {
+    position:absolute;
+    aspect-ratio:1;
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    transition:left .22s ease-out,top .22s ease-out;
+  }
+  .observatory-moon.pale {
+    left:var(--pale-x);
+    top:var(--pale-y);
+    width:12%;
+    background:radial-gradient(circle at 37% 30%,#fff4cb,#b9b5ad 62%,#71778e);
+    box-shadow:0 0 1.1rem #e9e2c480;
+  }
+  .observatory-moon.ember {
+    left:var(--ember-x);
+    top:var(--ember-y);
+    width:6.5%;
+    background:radial-gradient(circle at 35% 30%,#ffc18b,#b44738 55%,#5e202f);
+    box-shadow:0 0 .9rem #e6594970;
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .observatory-moon { transition:none; }
+  }
+
+  main article.card:has(> .atlas-card-details) {
+    align-self:start;
+    min-width:0;
+    padding:0;
+    overflow:hidden;
+  }
+  main article.card:has(> .atlas-card-details)::before { content:none!important; }
+  .atlas-card-cover {
+    display:grid;
+    gap:.65rem;
+    color:inherit;
+    padding:0 0 .7rem;
+    font:700 1.16rem/1.25 Georgia,serif;
+    text-align:center;
+    list-style:none;
+  }
+  .atlas-card-cover::-webkit-details-marker { display:none; }
+  .atlas-card-cover:hover { text-decoration:underline; }
+  .atlas-card-cover > span:last-child { padding-inline:.75rem; }
+  .atlas-card-art {
+    display:block;
+    aspect-ratio:1.2;
+    background:#18243a url("../theme-star-tiles.png") var(--tile-x,0%) var(--tile-y,0%)/400% 300% no-repeat;
+    border-bottom:1px solid #a47c44;
+  }
+  .chronicle-plate .atlas-card-art {
+    background-image:url("../atlas-plates.jpg");
+    background-position:var(--plate-x,0%) var(--plate-y,0%);
+    background-size:400% 200%;
+  }
+  .atlas-card-content { padding:.9rem; overflow-wrap:anywhere; }
+  .atlas-card-content > :first-child { margin-top:0; }
+  .atlas-card-details[open] > .atlas-card-cover { border-bottom:1px solid #a47c44; }
+  .card > .atlas-card-details + .relic-trigger { margin:.25rem .6rem .65rem; }
+  #catalog [data-atlas-tile="Моря"] { --tile-x:33.333%; }
+  #catalog [data-atlas-tile="Океаны"] { --tile-x:66.667%; }
+  #catalog [data-atlas-tile="Проливы"] { --tile-x:100%; }
+  #catalog [data-atlas-tile="Государства"] { --tile-y:50%; }
+  #catalog [data-atlas-tile*="Вальден"] { --tile-x:33.333%; --tile-y:50%; }
+  #catalog [data-atlas-tile*="Скагерра"] { --tile-x:66.667%; --tile-y:50%; }
+  #catalog [data-atlas-tile*="Аскалон"] { --tile-x:100%; --tile-y:50%; }
+  #catalog [data-atlas-tile*="Морвейн"] { --tile-y:100%; }
+
+  body :is(button,.cta):not(.wiki-link,.folio-choice) {
+    border:1px solid #b38a51;
+    border-radius:5px;
+    background:#162138 url("../atlas-button.jpg") center/100% 100% no-repeat;
+    color:#fff0c8;
+    text-shadow:0 1px 2px #0b1020;
+  }
+  body :is(button,.cta):not(.wiki-link,.folio-choice):hover { filter:brightness(1.16); }
+  body button:not(.wiki-link,.folio-choice)[aria-pressed=true],
+  body button:not(.wiki-link,.folio-choice)[aria-current=step] {
+    box-shadow:inset 0 0 0 2px #fbd69a;
+  }
+  body button:not(.wiki-link,.folio-choice):disabled { opacity:.55; }
+  body .wizard .folio-choice { background-image:url("../atlas-button.jpg"); background-size:100% 100%; }
+
+  body[data-sheet-style] #wizard-parchment {
+    background:#f2e2c3 url("../atlas-parchment.jpg") center/100% 100% no-repeat;
+    padding:clamp(1.25rem,6vw,5rem);
+  }
+  body[data-sheet-style=manuscript] #wizard-parchment {
+    background:#eee4d0 url("../atlas-manuscript.jpg") center/100% 100% no-repeat;
+  }
+  body[data-sheet-style] #wizard-parchment .folio {
+    background:color-mix(in srgb,var(--folio-panel) 88%,transparent);
+  }
+}
+
+@media screen {
+  body[data-theme=star-atlas][data-page=world] .hero a.cta,
+  body[data-theme=star-atlas][data-page=world] .hero a.cta:first-child {
+    background:#162138 url("../atlas-button.jpg") center/100% 100% no-repeat;
+    color:#fff0c8;
+  }
+  body .wizard button.wizard-primary,
+  body #wizard-parchment button:not(.wiki-link,.folio-choice) {
+    background-image:url("../atlas-button.jpg");
+    background-size:100% 100%;
+    color:#fff0c8;
   }
 }
