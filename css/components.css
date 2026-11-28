@@ -251,3 +251,350 @@ body[data-page=world] .sky{border:4px double var(--accent-gold);box-shadow:0 15p
     [data-theme=star-atlas] .wizard-parchment { overflow-wrap:anywhere; }
   }
 }
+
+.atlas-browser,.atlas-filters { display:contents; }
+@media screen {
+  [data-theme=star-atlas] {
+    --atlas-paper:#f0e2c5;
+    --atlas-ink:#251c21;
+    --atlas-rule:#a77d43;
+    --atlas-night:#131e36;
+  }
+  [data-theme=star-atlas] .mast {
+    border:4px double #a77d43;
+    background:#101a30;
+  }
+  [data-theme=star-atlas] .brand {
+    font:700 1.45rem Georgia,serif;
+    color:#ffdf9d;
+    letter-spacing:.02em;
+  }
+  [data-theme=star-atlas]:not([data-page=sheet]) main {
+    max-width:1320px;
+    margin:clamp(.35rem,2vw,1.5rem) auto 3rem;
+    padding:clamp(.85rem,3vw,2.25rem);
+    background:radial-gradient(ellipse at 8% 0,#fff0d2,transparent 55%),var(--atlas-paper);
+    color:var(--atlas-ink);
+    border:6px double var(--atlas-rule);
+  }
+  [data-theme=star-atlas]:not([data-page=sheet]) main > :is(h1,h2,p),
+  [data-theme=star-atlas] .sky-observations > h2 {
+    color:var(--atlas-ink);
+    text-shadow:none;
+  }
+  [data-theme=star-atlas]:not([data-page=sheet]) main > h1 {
+    margin:0 0 .3rem;
+    font-size:clamp(2.5rem,7vw,5.5rem);
+  }
+  [data-theme=star-atlas]:not([data-page=sheet]) main > h1::after {
+    content:"";
+    display:block;
+    width:min(13rem,65%);
+    height:.4rem;
+    margin-top:.35rem;
+    border-block:1px solid var(--atlas-rule);
+  }
+  [data-theme=star-atlas][data-page=world] .hero {
+    position:relative;
+    grid-template-columns:minmax(15rem,2fr) minmax(0,3fr);
+    gap:1rem 2rem;
+    padding:clamp(1rem,4vw,3rem);
+    margin:0 0 2rem;
+    border-radius:0;
+    background:linear-gradient(90deg,#f5e5c7 0%,#f5e5c7fa 28%,#f5e5c700 63%),var(--star-atlas-art,none) center/cover;
+  }
+  [data-theme=star-atlas][data-page=world] .hero :is(h1,p,.kicker) {
+    color:var(--atlas-ink);
+    text-shadow:none;
+  }
+  [data-theme=star-atlas] .hero .row { display:grid; justify-items:start; }
+  [data-theme=star-atlas] .hero .cta {
+    min-width:min(13rem,100%);
+    text-align:center;
+    background:#f4e4c4;
+    color:#272032;
+    border:1px solid #9c713a;
+  }
+  [data-theme=star-atlas] .hero .cta:first-child { background:#d9ad61; }
+  [data-theme=star-atlas] .hero .sky { background:#101a30e8; border:3px double #be945a; border-radius:0; }
+  [data-theme=star-atlas] .hero .sky-controls { color:#fae5bd; }
+  [data-theme=star-atlas] .hero .sky-controls .kicker { color:#fae5bd; }
+  [data-theme=star-atlas] .atlas-browser {
+    display:grid;
+    grid-template-columns:minmax(11rem,1fr) minmax(0,4fr);
+    align-items:start;
+    gap:clamp(1rem,3vw,2rem);
+    margin-top:1.5rem;
+  }
+  [data-theme=star-atlas] .atlas-filters {
+    display:block;
+    position:sticky;
+    top:1rem;
+    padding:1rem;
+    border:3px double var(--atlas-rule);
+    background:#e8d4ad;
+  }
+  [data-theme=star-atlas] .atlas-filters .fields { grid-template-columns:minmax(0,1fr); }
+  [data-theme=star-atlas] .atlas-filters #matches { color:#473725; margin-bottom:0; }
+  [data-theme=star-atlas] #catalog { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card {
+    position:relative;
+    overflow:hidden;
+    border:4px double var(--atlas-rule);
+    border-radius:0;
+  }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card::before {
+    content:"";
+    display:block;
+    height:5.5rem;
+    margin:-1.6rem -1.6rem 1rem;
+    border-bottom:3px double var(--atlas-rule);
+    background:linear-gradient(#141d3330,#141d3380),var(--star-atlas-art,none) var(--atlas-crop,70% 40%)/cover;
+  }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card:nth-child(3n+2) { --atlas-crop:40% 65%; }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card:nth-child(3n+3) { --atlas-crop:92% 85%; }
+  [data-theme=star-atlas] .seal-chamber {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:1rem;
+  }
+  [data-theme=star-atlas] .seal-chamber > :is(h2,.seal-symbol,.cta),
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(n+4) { grid-column:1/-1; }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(-n+3) {
+    padding:1rem;
+    border:3px double var(--atlas-rule);
+    background:#e7d7b4;
+  }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(-n+3)::before {
+    content:"";
+    display:block;
+    width:min(7rem,80%);
+    aspect-ratio:1;
+    margin:.25rem auto 1rem;
+    border:5px double #c59850;
+    border-radius:50%;
+    background:var(--star-atlas-art,none) center/cover;
+  }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(2)::before { background-position:80% 30%; }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(3)::before { background-position:10% 70%; }
+  [data-theme=star-atlas] .wizard-tabs {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:.45rem;
+    overflow:visible;
+  }
+  [data-theme=star-atlas] .wizard-tabs button { white-space:normal; min-height:2.8rem; text-align:left; }
+  [data-theme=star-atlas] .wizard-tools { justify-content:space-between; }
+  [data-theme=star-atlas] .wizard-summary {
+    border:4px double #be945a;
+    background:linear-gradient(#17233aee,#17233a),var(--star-atlas-art,none) center/cover;
+  }
+  [data-theme=star-atlas] .wizard fieldset,
+  [data-theme=star-atlas] .wizard .folio-choice { border-radius:2px; }
+  [data-theme=star-atlas] .wizard-parchment .parchment-header {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:.3rem 1rem;
+    align-items:start;
+    padding:clamp(1rem,3vw,2rem);
+    background:linear-gradient(90deg,#efe0bff0,#efe0bf 78%);
+    border:4px double var(--atlas-rule);
+    margin-bottom:1rem;
+  }
+  [data-theme=star-atlas] .parchment-header > :not(.parchment-seal) { grid-column:1; }
+  [data-theme=star-atlas] .parchment-header > .parchment-seal { grid-column:2; grid-row:1/5; }
+  [data-theme=star-atlas] .wizard-parchment .battle-grid .folio {
+    border-top:3px solid #a77947;
+    border-radius:2px;
+  }
+  @media(max-width:740px) {
+    [data-theme=star-atlas][data-page=world] .hero,
+    [data-theme=star-atlas] .atlas-browser,
+    [data-theme=star-atlas] .seal-chamber { grid-template-columns:minmax(0,1fr); }
+    [data-theme=star-atlas][data-page=world] .hero { background:var(--atlas-paper); }
+    [data-theme=star-atlas] .atlas-filters { position:static; }
+    [data-theme=star-atlas] .wizard-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+}
+
+@media screen {
+  [data-theme=star-atlas][data-page=world] .hero {
+    grid-template-columns:minmax(0,5fr) minmax(0,7fr);
+    align-items:end;
+    min-height:min(36rem,76vw);
+    background-position:center,center 30%;
+    background-size:cover,cover;
+  }
+  [data-theme=star-atlas][data-page=world] .hero h1 {
+    font-size:clamp(2.15rem,5vw,5rem);
+    overflow-wrap:anywhere;
+  }
+  [data-theme=star-atlas][data-page=world] .hero .wiki-link { color:#664419; }
+  [data-theme=star-atlas][data-page=world] .hero .cta { color:#272032; }
+  [data-theme=star-atlas][data-page=world] .hero .cta:first-child { background:#d9ad61; }
+  [data-theme=star-atlas][data-page=world] .hero .sky {
+    width:min(100%,24rem);
+    justify-self:end;
+    align-self:end;
+  }
+  @media(max-width:740px) {
+    [data-theme=star-atlas][data-page=world] .hero { grid-template-columns:minmax(0,1fr); }
+    [data-theme=star-atlas][data-page=world] .hero .sky { justify-self:stretch; width:100%; }
+  }
+}
+
+.rules-index { display:none; }
+@media screen {
+  [data-theme=star-atlas] .rules-index {
+    display:grid;
+    gap:.45rem;
+  }
+  [data-theme=star-atlas] .rules-index button { text-align:left; }
+  [data-theme=star-atlas] .rules-spread { min-width:0; }
+  [data-theme=star-atlas] .rules-spread > .grid:first-child {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:start;
+  }
+  [data-theme=star-atlas] .rules-section {
+    border:4px double var(--atlas-rule);
+    border-radius:0;
+    scroll-margin-top:1rem;
+  }
+  [data-theme=star-atlas] .rules-section-0 { grid-row:span 2; }
+  [data-theme=star-atlas] .rules-section-2 {
+    background:linear-gradient(#f3e5c7e8,#f3e5c7),var(--star-atlas-art,none) right top/cover;
+  }
+  [data-theme=star-atlas] .rules-section h2 { margin-top:0; }
+  [data-theme=star-atlas] .rules-section form {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:end;
+    gap:.5rem;
+    margin-top:.8rem;
+  }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card {
+    padding:1.15rem;
+  }
+  [data-theme=star-atlas] :is(#catalog,.mechanics-grid) .card::before {
+    height:auto;
+    aspect-ratio:5/4;
+    margin:-1.15rem -1.15rem .9rem;
+    background:var(--star-atlas-tiles,var(--star-atlas-art,none)) var(--tile-x,0%) var(--tile-y,0%)/400% 300% no-repeat;
+  }
+  [data-theme=star-atlas] #catalog [data-atlas-tile="Моря"] { --tile-x:33.333%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile="Океаны"] { --tile-x:66.667%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile="Проливы"] { --tile-x:100%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile="Государства"] { --tile-y:50%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile*="Вальден"] { --tile-x:33.333%; --tile-y:50%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile*="Скагерра"] { --tile-x:66.667%; --tile-y:50%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile*="Аскалон"] { --tile-x:100%; --tile-y:50%; }
+  [data-theme=star-atlas] #catalog [data-atlas-tile*="Морвейн"] { --tile-y:100%; }
+  [data-theme=star-atlas] .mechanics-grid .card { --tile-x:33.333%; --tile-y:100%; }
+  [data-theme=star-atlas] .mechanics-grid .card:nth-child(2n) { --tile-x:66.667%; }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(-n+3)::before {
+    content:"☾";
+    display:grid;
+    place-items:center;
+    color:#f9d293;
+    font:700 clamp(2rem,6vw,4rem) Georgia,serif;
+    background:radial-gradient(circle,#233552,#11182e);
+    box-shadow:inset 0 0 0 4px #121b31,inset 0 0 0 5px #957146;
+  }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(2)::before { content:"✥"; }
+  [data-theme=star-atlas] .seal-chamber > section:nth-of-type(3)::before { content:"◈"; }
+  [data-theme=star-atlas] .wizard > h1 {
+    padding:clamp(1.3rem,4vw,3rem);
+    margin:0;
+    border:4px double #b38a55;
+    background:linear-gradient(90deg,#0c162dee 10%,#0c162d40 75%),var(--star-atlas-art,none) center 32%/cover;
+  }
+  [data-theme=star-atlas] .wizard-tabs {
+    grid-template-columns:repeat(9,minmax(0,1fr));
+    gap:.35rem;
+  }
+  [data-theme=star-atlas] .wizard-tabs button {
+    position:relative;
+    display:flex;
+    align-items:center;
+    flex-direction:column;
+    justify-content:start;
+    gap:.3rem;
+    border:1px solid transparent;
+    background:transparent;
+    padding:.4rem .18rem;
+    font:600 clamp(.68rem,1.25vw,.9rem)/1.2 system-ui,sans-serif;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  [data-theme=star-atlas] .wizard-tabs button::before {
+    content:attr(data-step);
+    display:grid;
+    width:1.7rem;
+    aspect-ratio:1;
+    place-items:center;
+    border:1px solid #d4aa72;
+    border-radius:50%;
+    color:#ffddaa;
+    background:#142037;
+  }
+  [data-theme=star-atlas] .wizard-tabs button[data-step="0"]::before { content:"✦"; }
+  [data-theme=star-atlas] .wizard-tabs button[aria-current=step] {
+    border-color:#bf955a;
+    background:#273753;
+    color:#ffdfab;
+  }
+  [data-theme=star-atlas] .wizard-tabs button[aria-current=step]::before { background:#d7ac64; color:#21170e; }
+  [data-theme=star-atlas] .wizard-tabs .step-prefix { display:none; }
+  [data-theme=star-atlas] :is(#race-cards,#class-cards,#faith-cards) .folio-choice {
+    border:3px double #ac8555;
+    padding:1rem;
+  }
+  [data-theme=star-atlas] .wizard-parchment .parchment-header {
+    background:linear-gradient(90deg,#efe0bf 52%,#efe0bf99),var(--star-atlas-art,none) 80% 35%/cover;
+  }
+  [data-theme=star-atlas] .wizard-parchment .folio h3 {
+    color:#662c24;
+    border-bottom:1px solid #ae8a55;
+    padding-bottom:.45rem;
+  }
+  [data-theme=star-atlas] .wizard-parchment .gear-ledger { border-radius:2px; }
+  [data-theme=star-atlas] .wizard-parchment .score-ledger li:nth-child(2n) { background:#b9985e24; }
+  [data-theme=star-atlas] .wizard-parchment button[data-roll] {
+    background:#192541;
+    color:#ffe6ae;
+    border:3px double #b58c54;
+  }
+  @media(max-width:920px) {
+    [data-theme=star-atlas] .wizard-tabs { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  }
+  @media(max-width:650px) {
+    [data-theme=star-atlas] .wizard-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    [data-theme=star-atlas] .rules-spread > .grid:first-child { grid-template-columns:minmax(0,1fr); }
+    [data-theme=star-atlas] .rules-section-0 { grid-row:auto; }
+  }
+}
+
+@media screen {
+  [data-theme=star-atlas] .wizard :is(#race-cards,#class-cards,#faith-cards) .folio-choice::before {
+    content:"";
+    display:block;
+    width:3rem;
+    aspect-ratio:1;
+    border:3px double #af8955;
+    border-radius:50%;
+    background:var(--star-atlas-tiles,none) var(--emblem-x,33.333%) var(--emblem-y,50%)/400% 300%;
+    margin-bottom:.15rem;
+  }
+  [data-theme=star-atlas] .wizard :is(#race-cards,#class-cards,#faith-cards) .folio-choice:nth-child(3n+2) { --emblem-x:66.667%; }
+  [data-theme=star-atlas] .wizard :is(#race-cards,#class-cards,#faith-cards) .folio-choice:nth-child(4n+3) { --emblem-x:100%; }
+  [data-theme=star-atlas] .wizard .folio-choice[aria-pressed=true] { box-shadow:inset 0 0 0 2px #edc17c; }
+  [data-theme=star-atlas] .seal-chamber .seal-symbol {
+    height:7rem;
+    border:3px double #b18a55;
+    background:linear-gradient(90deg,#15203740,#152037bb),var(--star-atlas-art,none) center 36%/cover;
+    color:#ffe2aa;
+  }
+  [data-theme=star-atlas] :is(.atlas-filters,.rules-spread,.mechanics-grid) :is(.card,button,input,select) {
+    overflow-wrap:anywhere;
+  }
+}
