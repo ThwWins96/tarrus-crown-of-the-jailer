@@ -38,7 +38,7 @@ const powers=p=>{
  return '<div class="race-lore"><section class="folio positive"><strong>Дары и способности</strong>'+list(traits)+'</section><section class="folio negative"><strong>Уязвимости и помехи</strong>'+list(guide?.flaws?.length?guide.flaws:[guide?.relations||'В справочнике уязвимости не указаны.'])+'</section></div>';
 };
 const paragraphs=p=>p.details.filter(d=>typeof p.id!=='number'||!/^Черты:/.test(d)).map(d=>'<p>'+linked(d)+'</p>').join('');
-const card=(p,more='')=>'<article class="card">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'')+more+'</article>';
+const card=(p,more='')=>'<article class="card" data-atlas-tile="'+esc(p.continent||p.type||'')+'">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'')+more+'</article>';
 const select=(choices,chosen)=>choices.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(chosen)?' selected':'')+'>'+esc(label)+'</option>').join('');
 Object.assign(app,{esc,heading,select});
 function world(){
@@ -58,6 +58,38 @@ function catalog(races){
  document.querySelector('#catalog').innerHTML=list.map(p=>card(p,races?'<button data-race="'+p.id+'">Выбрать этот народ в конструкторе</button>':'')).join('');
  };
  query.oninput=draw;filter.onchange=draw;draw();
+}
+function referenceLayout(results, ...controls){
+ const browser=document.createElement('div');
+ browser.className='atlas-browser';
+ const filters=document.createElement('aside');
+ filters.className='atlas-filters';
+ controls[0].before(browser);
+ filters.append(...controls);
+ browser.append(filters,results);
+}
+function rulesLayout(){
+ const spread=main.querySelector('.grid');
+ const lawHeading=spread.nextElementSibling;
+ const lawCards=lawHeading.nextElementSibling;
+ const sections=[...spread.children,lawHeading];
+ const index=document.createElement('nav');
+ index.className='rules-index';
+ index.setAttribute('aria-label','Разделы правил');
+ sections.forEach((section,i)=>{
+  const title=section.matches('h2')?section:section.querySelector('h2');
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=title.textContent;
+  button.onclick=()=>{title.tabIndex=-1;title.focus()};
+  index.append(button);
+  section.classList.add('rules-section','rules-section-'+i);
+ });
+ const content=document.createElement('div');
+ content.className='rules-spread';
+ spread.before(index);
+ content.append(spread,lawHeading,lawCards);
+ referenceLayout(content,index);
 }
 function rules(){
  main.innerHTML=heading('Правила и справочник мастера')+'<div class="grid"><article class="card"><h2>Экономика и цены</h2>'+app.economy.slice(0,9).concat(app.economy.slice(24)).map(t=>'<p>'+esc(t)+'</p>').join('')+'</article><article class="card"><h2>Генератор Остмарка</h2><button id="encounter">Случайная встреча</button> <button id="rumor">Случайный слух</button><p id="prompt" aria-live="polite">Генератор использует имена, места и конфликты из хроник и атласа.</p><h2>Сближение лун</h2><p>Бледная Дева следует 28-дневному циклу. Кровавая Искра сближается с ней к зимнему солнцестоянию.</p><a href="#world">Небо Тарруса</a></article><article class="card"><h2>Броски</h2><div class="row"><button data-roll="1d20">1d20</button><button data-roll="2d6">2d6</button></div><form id="custom-roll"><label>Формула урона<input name="formula" value="1d8" required pattern="[0-9]{1,2}[dD][0-9]{1,3}( *[+\\-] *[0-9]{1,3})?"></label><button>Бросить</button></form></article></div><h2>Закон о магии</h2><div class="grid">'+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.slice(-1)})).join('')+'</div>';
@@ -202,8 +234,14 @@ try{themePicker.value=localStorage.getItem('tarrus.theme')||'ember'}catch{}
 if(!themePicker.value)themePicker.value='ember';
 function applyTheme(){
  document.body.dataset.theme=themePicker.value;
- if(themePicker.value==='star-atlas')document.body.style.setProperty('--star-atlas-art','url("'+new URL('theme-star-atlas.png',document.baseURI).href+'")');
- else document.body.style.removeProperty('--star-atlas-art');
+ if(themePicker.value==='star-atlas'){
+  for(const [name,file] of [['art','theme-star-atlas.png'],['tiles','theme-star-tiles.png']]){
+   document.body.style.setProperty('--star-atlas-'+name,'url("'+new URL(file,document.baseURI).href+'")');
+  }
+ }else{
+  document.body.style.removeProperty('--star-atlas-art');
+  document.body.style.removeProperty('--star-atlas-tiles');
+ }
 }
 applyTheme();
 themePicker.onchange=()=>{applyTheme();try{localStorage.setItem('tarrus.theme',themePicker.value)}catch{}};
@@ -227,6 +265,11 @@ function route(){
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('');
  if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');
  ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,sheet:()=>app.renderSheet(main)})[page]();
+ const catalogResults=main.querySelector('#catalog');
+ const mechanicsResults=main.querySelector('.mechanics-grid');
+ if(catalogResults)referenceLayout(catalogResults,main.querySelector('.fields'),main.querySelector('#matches'));
+ if(mechanicsResults)referenceLayout(mechanicsResults,main.querySelector('label'),main.querySelector('#mechanics-count'));
+ if(page==='rules')rulesLayout();
  placeRelic(page);
 }
 const wiki=document.querySelector('#wiki');
