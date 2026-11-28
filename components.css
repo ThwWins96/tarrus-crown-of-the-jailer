@@ -96,3 +96,8 @@ body{background-color:var(--bg-void);background-image:radial-gradient(ellipse at
 .mechanics-grid .example{border-left:3px solid var(--accent-gold);padding-left:.75rem;color:#e1caa5}
 
 .slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.55rem;margin:.6rem 0}.slot-counter{background:#e9d9b7;border:1px solid #bc9c70;border-radius:6px;padding:.55rem;text-align:center}.slot-counter .row{justify-content:center;gap:.4rem;margin-top:.25rem;flex-wrap:nowrap}#wizard-parchment .slot-counter output{font-size:1.12rem;white-space:nowrap}#wizard-parchment .slot-counter button:disabled{opacity:.55;cursor:default}
+
+.relic-trigger{margin-inline-start:.5rem;padding:.18rem .45rem;background:transparent;border-color:transparent;color:#c6a36a;font-size:1.1rem}
+.relic-trigger:hover,.relic-trigger:focus-visible{border-color:#8d704c;color:#f4d69c}
+.relic-dialog{width:min(34rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:clamp(1rem,4vw,2rem);border:3px double #b58a50;background:#231a14;color:#f0e4cd;border-radius:.65rem}
+.relic-dialog::backdrop{background:#100b09bf}.relic-dialog h2{margin-top:0;color:#e6bd7d}.relic-close{float:right;margin-left:.5rem}.relic-message{min-height:1.6em;color:#e5c585}.relic-dialog button:disabled{opacity:.55}
