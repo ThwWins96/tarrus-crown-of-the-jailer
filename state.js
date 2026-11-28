@@ -1,6 +1,13 @@
 (() => {
 const app = TarrusApp, key = 'tarrus.characters.v1';
-const blank = () => ({step:0,injury:'',secretHidden:false,languageSlots:[],archetype:'',raceSkill:'',raceTool:'',featAttribute:-1,literacy:'',lawPlace:'Королевство Остмарк',estatePaid:false,kitApplied:false,estate:'',faith:'',secret:'',goal:'',feat:'',language:'',name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'point',scores:[8,8,8,8,8,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0],notes:'',abilities:'',slots:'',training:''});
+const blank = () => ({step:0,injury:'',injuries:[],levelChoices:{},levelNotes:{},secretHidden:false,languageSlots:[],archetype:'',raceSkill:'',raceTool:'',featAttribute:-1,literacy:'',lawPlace:'Королевство Остмарк',estateCredit:0,kitApplied:false,estate:'',faith:'',secret:'',goal:'',feat:'',language:'',name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'point',scores:[8,8,8,8,8,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0],notes:'',abilities:'',slots:'',training:''});
+app.selectEstate = (sheet,id) => {
+  const estate=app.estates.find(entry=>entry.id===id);
+  if(!estate||sheet.estate===id&&sheet.estateCredit===estate.silver)return;
+  sheet.coins[0]=Math.max(0,sheet.coins[0]-sheet.estateCredit)+estate.silver;
+  sheet.estate=id;
+  sheet.estateCredit=estate.silver;
+};
 app.normalize = value => {
   if (!value || typeof value !== 'object' || !Array.isArray(value.scores) || value.scores.length !== 6 || !value.scores.every(Number.isFinite)) throw Error('Некорректный лист персонажа');
   const sheet = blank();
@@ -11,11 +18,14 @@ app.normalize = value => {
   for (const key of ['hp','hitDice']) if (Number.isFinite(value[key])) sheet[key] = Math.max(0,Math.trunc(value[key]));
   sheet.race = app.races[sheet.race]?.id ?? 0;
   if(!app.classes.includes(sheet.className))sheet.className='Воин';
-  sheet.level=1; sheet.mode='point'; sheet.hitDie='';
+  sheet.level=Math.max(1,Math.min(15,Math.trunc(sheet.level)||1)); sheet.mode='point'; sheet.hitDie='';
   const scores=sheet.scores.map(n=>Math.max(8,Math.min(15,Math.trunc(n))));
   const costs=[0,1,2,3,4,5,7,9];
   sheet.scores=scores.reduce((sum,n)=>sum+costs[n-8],0)<=27?scores:Array(6).fill(8);
   if(!sheet.languageSlots.length)sheet.languageSlots=[sheet.language?'say:'+sheet.language:'',sheet.literacy?'read:'+sheet.literacy:''].filter(Boolean);
+  if(!Array.isArray(value.injuries)&&sheet.injury.trim())sheet.injuries=[sheet.injury.trim()];
+  sheet.injuries=sheet.injuries.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,240));
+  sheet.injury='';
   sheet.deadFail=Math.max(0,Math.min(3,Math.trunc(sheet.deadFail)));
   sheet.exhaustion=Math.max(0,Math.min(6,Math.trunc(sheet.exhaustion)));
   sheet.inventory = sheet.inventory.filter(item => item && typeof item.name === 'string').map(item => {
@@ -23,6 +33,9 @@ app.normalize = value => {
     return preset && (item.weight == null || item.weight === '') ? {...item,weight:preset.weight} : item;
   });
   sheet.coins = [0,1,2].map(i => Math.max(0, Number(sheet.coins[i]) || 0));
+  const estate=app.estates.find(entry=>entry.id===sheet.estate);
+  sheet.estateCredit=estate&&(value.estatePaid===true||Number(value.estateCredit)>0)?estate.silver:0;
+  if(estate&&!sheet.estateCredit)app.selectEstate(sheet,estate.id);
   return sheet;
 };
 let saved = {};

@@ -21,6 +21,11 @@ app.calculate = sheet => {
   const featKeys=['str','dex','con','int','wis','cha'];
   const featBonus=app.featGuide?.[sheet.feat]?.statChoices?.includes(featKeys[sheet.featAttribute])?1:0;
   const totals = sheet.scores.map((n,i)=>n+bonuses[i]+(i===sheet.featAttribute?featBonus:0));
+  for(const level of app.advancement.improvements(sheet)){
+    const choices=sheet.levelChoices?.[level];
+    if(!Array.isArray(choices))continue;
+    for(const i of choices.slice(0,2))if(Number.isInteger(i)&&i>=0&&i<6&&totals[i]<20)totals[i]++;
+  }
   const modifiers = totals.map(n=>Math.floor((n-10)/2));
   const proficiency = 2+Math.floor((sheet.level-1)/4);
   const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0 && i.wear!==2);
@@ -33,7 +38,8 @@ app.calculate = sheet => {
   const missing = sheet.inventory.some(i=>i.qty>0 && (i.weight==null || i.weight===''));
   const funds = sheet.coins[0]+sheet.coins[1]*10+sheet.coins[2]/10;
   const die = app.hitDice[sheet.className];
-  const baseHp = die ? Math.max(1,die+modifiers[2])+(sheet.level-1)*Math.max(1,Math.floor(die/2)+1+modifiers[2]) : null;
+  const extraHp = sheet.feat === "tough" ? 2 * sheet.level : 0;
+  const baseHp = die ? extraHp + Math.max(1,die+modifiers[2])+(sheet.level-1)*Math.max(1,Math.floor(die/2)+1+modifiers[2]) : null;
   const hp=baseHp&&sheet.exhaustion>=4?Math.max(1,Math.floor(baseHp/2)):baseHp;
   const speed=sheet.exhaustion>=5?0:sheet.exhaustion>=2?Math.floor(baseSpeed/2):baseSpeed;
   return {die,featBonus,coinWeight,totals,modifiers,bonuses,proficiency,ac,speed,weight,missing,funds,hp,capacity:totals[0]*15};
