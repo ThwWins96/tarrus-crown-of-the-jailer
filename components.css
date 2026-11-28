@@ -115,3 +115,5 @@ body[data-page=world] .hero h1{color:#f5dfb4;text-shadow:0 3px 18px #150a08}
 body[data-page=world] .sky{border:4px double var(--accent-gold);box-shadow:0 15px 45px #0008}
 .sky-observations{margin-top:2rem}
 @media(max-width:1120px){.mast{flex-wrap:wrap}.site-tools{margin-left:auto}}
+
+#wizard-parchment #hp-delta{display:grid;grid-template-columns:minmax(0,1fr) 2.25rem;align-items:stretch;gap:.35rem;width:min(100%,10.5rem);margin:.35rem auto .65rem}#wizard-parchment #hp-delta input{min-width:0;padding:.35rem .4rem;text-align:center}#wizard-parchment #hp-delta button{padding:0;min-height:2.25rem;font-weight:700}
