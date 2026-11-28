@@ -12,15 +12,20 @@ const aliases=new Map(passages.map((p,i)=>[p.name,i]));
 for(const [alias,key] of [['Остгард','Королевство Остмарк'],['Пепельный Склеп','Завет на Костях и Пепельный Склеп'],['Завет на Костях','Завет на Костях и Пепельный Склеп'],['Пепельный Разлом','Пепельный Разлом (400 лет назад)'],['Остмарк','Королевство Остмарк']]){
  if(aliases.has(key))aliases.set(alias,aliases.get(key));
 }
+for(const [form,name] of Object.entries({"Остгарда":"Остгард","Остгарду":"Остгард","Остгарде":"Остгард","Остмарка":"Королевство Остмарк","Остмарку":"Королевство Остмарк","Остмарком":"Королевство Остмарк","Тарруса":"Таррус","Вальдена":"Вальден","Вальдене":"Вальден","Аскалоном":"Аскалон","Аскалона":"Аскалон","Аскалоне":"Аскалон","Скагерры":"Скагерра","Морвейна":"Морвейн","Морвейне":"Морвейн","Бледной Девы":"Бледная Дева","Бледной Девой":"Бледная Дева","Бледную Деву":"Бледная Дева","Кровавой Искры":"Кровавая Искра","Кровавую Искру":"Кровавая Искра","Кровавой Искрой":"Кровавая Искра","Пепельного моря":"Пепельное море","Змеиного пролива":"Змеиный пролив","Змеином проливе":"Змеиный пролив","Пепельного Склепа":"Пепельный Склеп","Церкви Неугасимого Света":"Церковь Неугасимого Света","Старой Веры":"Старая Вера","Лесовиков":"Лесовики","Меченых Пеплом":"Меченые Пеплом"}))if(aliases.has(name))aliases.set(form,aliases.get(name));
 const matcher=new RegExp('\\[\\[([^\\]]+)\\]\\]|('+[...aliases.keys()].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gu');
 function linked(text){
  let out='',start=0;
  for(const m of String(text).matchAll(matcher)){
   out+=esc(text.slice(start,m.index));
   const [term,label=term]=(m[1]||m[2]).split('|');
+  if(!m[1]&&m.index>0&&/[\p{L}]/u.test(text[m.index-1])){out+=esc(m[0]);start=m.index+m[0].length;continue}
   const i=aliases.get(term);
-  out+=i===undefined?esc(label):'<button class="wiki-link" data-wiki="'+i+'">'+esc(label)+'</button>';
-  start=m.index+m[0].length;
+  const tail=!m[1]?text.slice(m.index+m[0].length).match(/^[а-яё]{1,5}(?![а-яё])/iu)?.[0]||'':'';
+  const suffix=/^(а|я|ы|и|у|ю|е|ом|ем|ов|ев|ам|ям|ами|ями|ах|ях)$/iu.test(tail)?tail:'';
+  if(tail&&!suffix){out+=esc(m[0]);start=m.index+m[0].length;continue}
+  out+=i===undefined?esc(label+suffix):'<button class="wiki-link" data-wiki="'+i+'">'+esc(label+suffix)+'</button>';
+  start=m.index+m[0].length+suffix.length;
  }
  return out+esc(text.slice(start));
 }
@@ -38,6 +43,7 @@ const select=(choices,chosen)=>choices.map(([value,label])=>'<option value="'+es
 Object.assign(app,{esc,heading,select});
 function world(){
  main.innerHTML='<section class="hero"><div><div class="kicker">Хроники Тарруса</div><h1>Корона<br>Тюремщика</h1><p>'+linked('После смерти короля Казимира Остмарком управляет совет регентов. В небе над Таррусом Бледная Дева и Кровавая Искра сближаются к зимнему солнцестоянию.')+'</p><div class="row"><a class="cta" href="#atlas">Открыть атлас</a><a class="cta" href="#sheet">Создать персонажа</a></div></div><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева, Кровавая Искра и печать Пепельного Склепа"></canvas><div class="sky-controls"><div class="kicker">Небо Тарруса</div><label>Дни до Зимнего Солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></section><h2>Хроники и космология</h2><section class="grid">'+passages.slice(app.atlas.length+app.races.length+app.religions.length).map(p=>card(p)).join('')+'</section><h2>Вера и закон о магии</h2><div class="grid">'+religions()+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.filter(d=>d.startsWith('Законы:'))})).join('')+'</div>';
+ main.insertAdjacentHTML('beforeend','<section class="sky-observations"><h2>Наблюдения о небе Тарруса</h2><div class="grid">'+([["Солнце и год","Солнечный свет размечает год Тарруса. Купцы считают путь от рассвета, земледельцы следят за длиной дня, а календаристы отмечают зимнее солнцестояние как самую долгую ночь."],["Бледная Дева","Большую серебристую луну берут за ориентир в календаре и мореходстве. В портах её положение сверяют с местными таблицами приливов."],["Кровавая Искра","Малая багровая луна заметнее над тёмным горизонтом. Наблюдатели сравнивают её положение с Бледной Девой, чтобы записывать относительное сближение светил."],["Как читать карту неба","Ползунок показывает условные положения лун по мере приближения зимнего солнцестояния. Круги и дуги помогают сравнивать их путь на карте."]]).map(([title,body])=>'<article class="card"><h3>'+esc(title)+'</h3><p>'+linked(body)+'</p></article>').join('')+'</div></section>');
  const days=document.querySelector('#days');
  const draw=()=>{document.querySelector('#days-count').textContent=days.value;app.drawSky(document.querySelector('#sky'),Number(days.value))};days.oninput=draw;draw();
 }
@@ -108,7 +114,11 @@ function mechanics(){
   "Воин переходит с 3-го на 4-й уровень. Он получает хиты и ещё одну кость хитов, затем распределяет два бонуса по +1 к характеристикам."
  ]
 ];
- main.innerHTML=heading("Механики игры")+'<div class="grid mechanics-grid">'+entries.map(([title,rule,example])=>'<article class="card"><h3>'+esc(title)+'</h3><p>'+esc(rule)+'</p><p class="example"><strong>Пример.</strong> '+esc(example)+'</p></article>').join("")+'</div>';
+ entries.push(...[["Кубики и модификаторы","Запись NdX означает N бросков кубика с X гранями. Добавление после знака применяется к общей сумме.","2d6+3 при результатах 2 и 5 даёт 10."],["Сложность и проверки","Сл — число, которое нужно набрать или превысить. Добавь модификатор характеристики и мастерство, если есть владение.","При Сл 13 результат 10 и бонус +3 дают успех."],["Преимущество и помеха","Брось два d20 и возьми больший результат при преимуществе или меньший при помехе. Если есть оба эффекта, брось один d20.","При значениях 4 и 15 помеха оставляет 4."],["Характеристики и покупка очков","Шесть характеристик начинаются с 8. До расовых и иных бонусов максимум 15. На создание выделено 27 очков.","Переход с 13 на 14 стоит 2 очка. Значение 14 даёт модификатор +2."],["Владение, мастерство и компетентность","Владение добавляет бонус мастерства. Компетентность удваивает этот бонус для указанного навыка.","Модификатор +2 и мастерство +2 дают +4 с владением или +6 с компетентностью."],["Спасбросок","Сделай бросок d20 и прибавь модификатор указанной характеристики. Владение спасброском добавляет мастерство.","При спасброске Телосложения с +2 и владением +2 бросок 11 даёт 15."],["Пассивная внимательность","Базовое значение равно 10 плюс полный бонус Внимательности. Помеха уменьшает пассивное значение на 5.","Внимательность +4 даёт 14, при помехе — 9."],["Инициатива и ход","В начале боя бросьте инициативу, обычно d20 + Ловкость. В свой ход персонаж может двигаться и совершать действие. Бонусное действие требует отдельного умения, а реакция — подходящего события.","При броске 12 и Ловкости +2 инициатива равна 14."],["Атака и урон","Сначала сравни итог атаки с КД цели, затем бросай урон при попадании. Натуральная 20 удваивает кубики урона. Натуральная 1 на атаке промахивается.","Атака 15 попадает по КД 15. Крит оружия с уроном 1d8+2 наносит 2d8+2."],["Класс доспеха и щит","Без брони КД обычно 10 + Ловкость. Лёгкая броня добавляет модификатор Ловкости полностью, средняя — до +2, тяжёлая — без него. Щит даёт бонус, пока поднят.","При КД 14 поднятый щит +2 даёт КД 16. Убери щит, и КД снова 14."],["Хиты и временные хиты","Урон сначала снимает временные хиты. Обычные хиты не опускаются ниже 0 и не поднимаются выше максимума.","При 12 хитах и 3 временных введи −11. Останется 4 обычных хита."],["Короткий и долгий отдых","Короткий отдых длится 8 часов, долгий — 3 дня в городе. Короткий отдых позволяет потратить кости хитов, долгий восстанавливает ресурсы листа и снимает один уровень истощения.","Колдун после короткого отдыха возвращает ячейки магии договора."],["Ячейки, круг и заговор","Ячейки расходуются при применении заклинаний соответствующего или более высокого круга. Заговоры ячеек не требуют.","После заклинания 1-го круга счётчик может измениться с 3 / 3 на 2 / 3."],["Магическая атака и Сл чар","Атака заклинанием обычно равна d20 + мастерство + модификатор магической характеристики. Сл заклинания равна 8 + эти два бонуса.","Мудрость +3 и мастерство +2 дают атаку +5 и Сл 13."],["Концентрация","Можно поддерживать только одно заклинание с концентрацией. Получив урон, сделай спасбросок Телосложения со Сл 10 или половиной урона, если она выше.","После 24 урона сложность концентрации равна 12."],["Грузоподъёмность и вес монет","Предел груза равен Силе × 15 фунтов. Каждые 50 монет добавляют 1 фунт. Лист показывает суммарный вес.","Сила 12 даёт предел 180 фунтов. 100 монет весят 2 фунта."],["Монеты и стартовый кошель","10 пфеннигов равны 1 грошу. 10 грошей равны 1 кроне. Стартовые гроши начисляет сословие.","1 крона, 3 гроша и 5 пфеннигов стоят 13,5 гроша."],["Состояния","Состояния меняют доступные действия и броски. Учитывайте их текст при разрешении хода.","Схваченный герой имеет скорость 0, поэтому не может уйти обычным движением, пока захват не закончится."]]);
+ const examples={"Отравлен":"Отравленный следопыт делает бросок атаки с помехой.","Ослеплён":"Ослеплённый герой не может прочитать надпись, пока не восстановит зрение.","Оглушён":"Оглушённый воин автоматически проваливает спасбросок Ловкости.","Испуган":"Герой видит источник страха и не может добровольно шагнуть к нему.","Схвачен":"Захваченный герой не может отойти, пока не освободится.","Сбит с ног":"Герой может потратить половину скорости, чтобы встать.","Опутан":"Опутанный лучник стреляет с помехой, даже если цель близко.","Без сознания":"Потерявший сознание герой роняет предметы и не может действовать.","Невидим":"Противник, который не видит невидимого героя, атакует его с помехой."};
+ for(const [name,rule] of Object.entries(app.conditions))if(!/истощ/i.test(name))entries.push([name,rule,examples[name]]);
+ main.innerHTML=heading("Механики игры")+'<label>Поиск по механикам<input type="search" id="mechanics-search"></label><p id="mechanics-count" aria-live="polite"></p><div class="grid mechanics-grid">'+entries.map(([title,rule,example])=>'<article class="card"><h3>'+esc(title)+'</h3><p>'+esc(rule)+'</p><p class="example"><strong>Пример.</strong> '+esc(example)+'</p></article>') .join("")+'</div>';
+ const search=main.querySelector('#mechanics-search');if(search){const cards=[...main.querySelectorAll('.mechanics-grid article')];const filter=()=>{let count=0;for(const card of cards){card.hidden=!card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());if(!card.hidden)count++}main.querySelector('#mechanics-count').textContent='Найдено: '+count};search.oninput=filter;filter()}
 }
 
 const relics={
@@ -129,8 +139,10 @@ function collectFragment(id){
  if(!found)try{localStorage.setItem(sealKey,JSON.stringify([...fragments]))}catch{}
  return !found;
 }
+const sealLore=[["Око Серебряной Девы","Лунная печать. Серебряный серп на старых путевых листах означает, что расстояние записано по ночным наблюдениям. Ученики сверяли небо над первым привалом, прежде чем переносить дугу на карту."],["Гвоздь Дальней Версты","Печать картографа. Четыре луча напоминают о сторонах света. На обороте знака писцы вырезали зарубку за каждую дорогу, которую проверили своими ногами."],["Зерно Честного Веса","Клеймо менялы. Ромб на весовой чаше означал, что путник и торговец видели один и тот же счёт. Ученики оставляли рядом с ним ровно одну медную монету, чтобы помнить цену ошибки."],["Зал трёх печатей","Зал был учебной комнатой для людей тракта. Здесь учили читать светила, сверять названия и считать сдачу. Первую строку на стене каждый ученик переписывал сам. Имена писцов стёрлись, строки сохранились."],["Надпись картографа","«Смотри на небо, сверяй дорогу и считай свою сдачу. Тогда и дальний тракт приведёт домой»."]];
+const fragmentNames={world:sealLore[0][0],atlas:sealLore[1][0],rules:sealLore[2][0]};
 function secretPage(){
- main.innerHTML=heading('Зал трёх печатей')+'<article class="card seal-chamber"><div class="seal-symbol" aria-hidden="true">☾ ✥ ◈</div><h2>Печать собрана</h2><p>Под тремя знаками проступила строка старого картографа:</p><blockquote>«Смотри на небо, сверяй дорогу и считай свою сдачу. Тогда и дальний тракт приведёт домой».</blockquote><p>Ты нашёл все три пасхалки Тарруса.</p><a class="cta" href="#world">Вернуться к хроникам</a></article>';
+ main.innerHTML=heading('Зал трёх печатей')+'<article class="card seal-chamber"><div class="seal-symbol" aria-hidden="true">☾ ✥ ◈</div><h2>Печать собрана</h2>'+sealLore.map(([name,text])=>'<section><h3>'+esc(name)+'</h3><p>'+esc(text)+'</p></section>').join('')+'<a class="cta" href="#world">Вернуться к хроникам</a></article>';
 }
 const relicDialog=document.createElement('dialog');
 relicDialog.className='relic-dialog';
@@ -161,7 +173,7 @@ function playRelic(id){
   if(progress>=goal){
    message.textContent=progress>goal?'Перебор: '+progress+' мп. Начни заново.':sequence?'Печать открылась!':'Точный счёт! 113 мп.';
    if(progress===goal){
-    message.textContent+=collectFragment(id)?' Найден фрагмент печати.':' Этот фрагмент уже найден.';
+    message.textContent+=collectFragment(id)?' Найден фрагмент: '+fragmentNames[id]+'.':' Этот фрагмент уже найден.';
     updateCount();
    }
    choices.forEach(b=>b.disabled=true);
@@ -180,8 +192,32 @@ function placeRelic(page){
  else (anchor||main).append(badge);
 }
 
+const themes=[['ember','Пепел и золото'],['moon','Серебряная ночь'],['verdant','Туманные земли']];
+const toolbar=document.createElement('div');
+toolbar.className='site-tools row';
+toolbar.innerHTML='<label>Тема<select aria-label="Тема сайта">'+select(themes,'ember')+'</select></label><button type="button">Кубики</button>';
+document.querySelector('.mast').append(toolbar);
+const themePicker=toolbar.querySelector('select');
+try{themePicker.value=localStorage.getItem('tarrus.theme')||'ember'}catch{}
+if(!themePicker.value)themePicker.value='ember';
+document.body.dataset.theme=themePicker.value;
+themePicker.onchange=()=>{document.body.dataset.theme=themePicker.value;try{localStorage.setItem('tarrus.theme',themePicker.value)}catch{}};
+const diceDialog=document.createElement('dialog');
+diceDialog.className='relic-dialog';
+diceDialog.setAttribute('aria-labelledby','free-dice-title');
+diceDialog.innerHTML='<form method="dialog" class="relic-close"><button aria-label="Закрыть кубики">×</button></form><h2 id="free-dice-title">Свободный бросок</h2><div class="row">'+[4,6,8,10,12,20,100].map(n=>'<button type="button" data-free-die="'+n+'">d'+n+'</button>').join('')+'</div><form class="stack" id="free-dice-form"><label>Формула броска<input name="formula" value="2d6+3" required></label><button>Бросить</button><p role="status"></p></form>';
+document.body.append(diceDialog);
+toolbar.querySelector('button').onclick=()=>diceDialog.showModal();
+function freeRoll(formula){
+ if(!/^[1-9]\d?d(?:[2-9]|[1-9]\d{1,2})(?:\s*[+-]\s*\d{1,3})?$/i.test(formula)){diceDialog.querySelector('[role=status]').textContent='Введи формулу вроде 1d20 или 2d6+3.';return}
+ diceDialog.close();
+ app.roll(formula,'Свободный бросок');
+}
+diceDialog.querySelectorAll('[data-free-die]').forEach(button=>button.onclick=()=>freeRoll('1d'+button.dataset.freeDie));
+diceDialog.querySelector('#free-dice-form').onsubmit=e=>{e.preventDefault();freeRoll(e.target.elements.formula.value.trim())};
 function route(){
  const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
+ document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('');
  if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');

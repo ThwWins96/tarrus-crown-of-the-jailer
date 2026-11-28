@@ -28,10 +28,10 @@ app.calculate = sheet => {
   }
   const modifiers = totals.map(n=>Math.floor((n-10)/2));
   const proficiency = 2+Math.floor((sheet.level-1)/4);
-  const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0 && i.wear!==2);
-  const shield = sheet.inventory.find(i=>i.kind==='shield' && i.worn && i.qty>0 && i.wear!==2);
+  const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0 && Number(i.wear)!==2);
+  const shield = sheet.inventory.find(i=>i.kind==='shield' && i.worn && i.qty>0 && Number(i.wear)!==2);
   const dex = modifiers[1];
-  const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Number(shield.ac)||0:0)-(armor?.wear===1?1:0)-(shield?.wear===1?1:0);
+  const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Math.max(0,(Number(shield.ac)||2)-(Number(shield.wear)===1?1:0)):0)-(Number(armor?.wear)===1?1:0);
   const baseSpeed = race.speed-(race.id!==5 && armor?.armor==='heavy' && totals[0]<Number(armor.strength)?10:0);
   const coinWeight=(sheet.coins[0]+sheet.coins[1]+sheet.coins[2])/50;
   const weight = sheet.inventory.reduce((sum,i)=>sum+(Number(i.weight)||0)*(Number(i.qty)||0),coinWeight);

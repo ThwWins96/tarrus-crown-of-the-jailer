@@ -108,7 +108,9 @@ app.renderSheet = root => {
    [['Выбрать веру',Boolean(s.faith)],['Указать цель или мотивацию',Boolean(s.goal.trim()||s.motivation.trim())]],
    [['Указать имя',Boolean(s.name.trim())],['Указать пол',Boolean(s.gender.trim())],['Указать возраст',Boolean(s.age.trim())],...reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>['Проверить умения и заклинания за '+level+'-й уровень',Boolean(s.levelNotes[level])]),...improvements().map(level=>['Распределить два повышения характеристик за '+level+'-й уровень',s.levelChoices[level]?.filter(i=>Number.isInteger(i)&&i>=0).length===2])]
   ][s.step]||[];
-  root.querySelector('#step-checklist').innerHTML='<strong>Чек-лист шага</strong><ul>'+checks.map(([text,done])=>'<li class="'+(done?'done':'pending')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span> '+esc(text)+'<span class="check-status">'+(done?'Готово':'К заполнению')+'</span></li>').join('')+'</ul>';
+  const pending=checks.filter(([,done])=>!done);
+  root.querySelector('#step-checklist').hidden=!pending.length;
+  root.querySelector('#step-checklist').innerHTML='<strong>Чек-лист шага</strong><ul>'+pending.map(([text,done])=>'<li class="'+(done?'done':'pending')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span> '+esc(text)+'<span class="check-status">'+(done?'Готово':'К заполнению')+'</span></li>').join('')+'</ul>';
  }
  function levelPanel(){
   const pendingSubclass=s.level>1&&s.level>=(app.advancement.subclass[s.className]||99)&&!s.archetype;
@@ -200,9 +202,21 @@ app.renderSheet = root => {
   if(/кинжал|нож|копьё|посох|лёгкий арбалет|палица|булава|дротик|праща|ручной топор|короткий лук/.test(name))return text.startsWith('Простое')||text.includes('Кинжалы')&&/кинжал|дротик|праща|посох|лёгкий арбалет/.test(name)||s.className==='Друид Старой Веры'&&/кинжал|копьё|посох|булава|дротик|праща/.test(name);
   return /короткий меч|рапира|длинный меч|ручной арбалет/.test(name)&&(/^(Плут|Бард)$/.test(s.className)||s.className==='Монах'&&name.includes('короткий меч'));
  };
+ function changeHp(delta){
+  const max=app.calculate(s).hp;
+  if(s.exhaustion>=6||!Number.isSafeInteger(delta))return;
+  const absorbed=delta<0?Math.min(-delta,s.temp):0;
+  s.temp-=absorbed;
+  s.hp=Math.max(0,Math.min(max,(s.hp===''?max:Number(s.hp)||0)+delta+absorbed));
+ }
+ function weaponButtons(item,d){
+  if(item.kind!=='weapon'||item.qty<=0||Number(item.wear)>=2)return '';
+  const mod=d.modifiers[item.ammo?1:0],wear=Number(item.wear)===1?1:0;
+  return '<div class="row">'+roll('Атака','1d20',item.name,mod+(hasWeapon(item)?d.proficiency:0)-wear,'attack')+(item.damage?roll('Урон',item.damage,item.name,mod-wear):'')+'</div>';
+ }
  function itemStats(item,d){
-  if(item.wear===2)return 'Сломано · бонусы и атаки недоступны';
-  const wear=item.wear===1?1:0;
+  if(Number(item.wear)===2)return 'Сломано · бонусы и атаки недоступны';
+  const wear=Number(item.wear)===1?1:0;
   if(item.kind==='weapon'){
    const mod=d.modifiers[item.ammo?1:0];
    return 'Атака '+bonus(mod+(hasWeapon(item)?d.proficiency:0)-wear)+(item.damage?' · Урон '+item.damage+bonus(mod-wear):'');
@@ -247,8 +261,8 @@ app.renderSheet = root => {
   const stepButton=(action,text)=>'<button type="button" data-action="'+action+'">'+text+'</button>';
   const gearList=s.inventory.flatMap((item,i)=>{
    if(item.qty<=0)return [];
-   const wear=item.wear||0, relevant=['weapon','armor','shield'].includes(item.kind);
-   return ['<li class="gear-ledger'+(wear===2?' broken-gear':'')+'"><div><strong class="gear-name">'+esc(item.name)+'</strong> × '+esc(item.qty)+'<br><small>'+esc([item.worn&&wear!==2?'Надето':'',itemStats(item,d),item.weight!=null?item.weight+' фн.':''].filter(Boolean).join(' · '))+'</small></div>'+(relevant?'<div class="row">Износ '+[1,2].map(n=>'<button type="button" data-wear="'+i+'" data-value="'+n+'" aria-pressed="'+(n<=wear)+'">'+n+'</button>').join('')+'</div>':'')+'</li>'];
+   const wear=Number(item.wear)||0, relevant=['weapon','armor','shield'].includes(item.kind);
+   return ['<li class="gear-ledger'+(wear===2?' broken-gear':'')+'"><div><strong class="gear-name">'+esc(item.name)+'</strong> × '+esc(item.qty)+'<br><small>'+esc([item.worn&&wear!==2?'Надето':'',itemStats(item,d),item.weight!=null?item.weight+' фн.':''].filter(Boolean).join(' · '))+'</small>'+weaponButtons(item,d)+'</div>'+(['armor','shield'].includes(item.kind)?'<button type="button" data-equip="'+i+'" aria-pressed="'+Boolean(item.worn&&wear!==2)+'" '+(wear===2?'disabled':'')+'>'+(item.kind==='shield'?(item.worn?'Убрать щит':'Поднять щит'):(item.worn?'Снять броню':'Надеть броню'))+'</button>':'')+(relevant?'<div class="row">Износ '+[1,2].map(n=>'<button type="button" data-wear="'+i+'" data-value="'+n+'" aria-pressed="'+(n<=wear)+'">'+n+'</button>').join('')+'</div>':'')+'</li>'];
   }).join('');
   const saves=stats.map((name,i)=>'<li><span>'+(saveTrained(i)?'● ':'○ ')+esc(name)+'</span>'+roll(bonus(d.modifiers[i]+(saveTrained(i)?d.proficiency:0)),'1d20',name,d.modifiers[i]+(saveTrained(i)?d.proficiency:0),'save')+'</li>').join('');
   const skillRows=skills.map(([name,i],j)=>'<li><span>'+(trained(name,j)?'● ':'○ ')+esc(name)+'</span>'+roll(bonus(d.modifiers[i]+d.proficiency*trained(name,j)),'1d20',name,d.modifiers[i]+d.proficiency*trained(name,j),'check')+'</li>').join('');
@@ -267,7 +281,7 @@ app.renderSheet = root => {
   const listText=items=>'<ul>'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
   root.querySelector('#wizard-parchment').innerHTML='<header class="parchment-header"><div class="kicker">'+esc(s.lawPlace)+' · Подорожный лист Тарруса</div><h2>'+esc(s.name||'Безымянный путник')+'</h2><p>'+esc(identityLine)+'</p><div class="row">'+[estate?.name,s.background,s.faith].filter(Boolean).map(tag).join('')+'</div><div class="parchment-seal"><span class="wax-seal">'+s.level+' ур.</span>'+portrait+'</div></header>'+
    '<div class="folio-grid">'+box('Право на оружие в городе','<p>'+esc(estate?.weaponLaw||'Выберите сословие.')+'</p>')+box('Языки и грамотность','<p>'+esc([...nativeLanguages(),...s.languageSlots.filter(Boolean).map(v=>v.startsWith('read:')?v.slice(5)+' (чтение и письмо)':v.slice(4))].join(' · '))+'</p><small>'+esc(estate?.literacyLabel||'')+'</small>')+'</div>'+
-   '<div class="battle-grid">'+box('Класс доспеха','<output>'+d.ac+'</output>')+box('Инициатива','<output>'+bonus(d.modifiers[1]+(s.feat==='alert'?5:0))+'</output><p>Скорость '+d.speed+' фт.</p>')+box('Текущие / максимальные хиты ('+s.level+'к'+d.die+')','<div class="row hp-track">'+stepButton('hp-down','−')+'<output>'+hpNow+' / '+d.hp+'</output>'+stepButton('hp-up','+')+'</div>'+fields(input('temp','Временные хиты','number','min="0"'))+'<div class="row">'+stepButton('short-rest','Короткий отдых · 8 ч.')+stepButton('long-rest','Долгий отдых · 3 дня')+'</div><p>Кости хитов: '+diceLeft()+' / '+maxDice()+'</p>'+(s.hitDice===0?'':stepButton('spend-hit-die','Потратить кость хитов')))+box('Порог шока','<output>'+Math.floor(d.hp/2)+'</output><p>Спасбросок Тел. Сл 15</p>')+'</div>'+
+   '<div class="battle-grid">'+box('Класс доспеха','<output>'+d.ac+'</output>')+box('Инициатива','<output>'+bonus(d.modifiers[1]+(s.feat==='alert'?5:0))+'</output><p>Скорость '+d.speed+' фт.</p>')+box('Текущие / максимальные хиты ('+s.level+'к'+d.die+')','<div class="row hp-track">'+stepButton('hp-down','−')+'<output>'+hpNow+' / '+d.hp+'</output>'+stepButton('hp-up','+')+'</div><form id="hp-delta" class="row"><label>Изменение хитов<input name="delta" placeholder="−11 или +5" required></label><button>Применить</button></form>'+fields(input('temp','Временные хиты','number','min="0"'))+'<div class="row">'+stepButton('short-rest','Короткий отдых · 8 ч.')+stepButton('long-rest','Долгий отдых · 3 дня')+'</div><p>Кости хитов: '+diceLeft()+' / '+maxDice()+'</p>'+(s.hitDice===0?'':stepButton('spend-hit-die','Потратить кость хитов')))+box('Порог шока','<output>'+Math.floor(d.hp/2)+'</output><p>Спасбросок Тел. Сл 15</p>')+'</div>'+
    '<div class="folio-grid folio-triple">'+box('Истощение',marker('exhaustion',s.exhaustion,6)+' '+stepButton('clear-exhaustion','Сброс')+'<p>'+esc(exhaustionEffects.slice(s.exhaustion?1:0,s.exhaustion+1).join(' · '))+'</p>')+box('Затяжные провалы смерти',marker('deadFail',s.deadFail,3)+' '+stepButton('short-rest','Отдых (сброс)')+'<p>Лечение в бою сохраняет провалы.</p>')+box('Активные тяжёлые травмы','<form id="injury-form" class="stack"><label>Запись о травме<input name="injury" maxlength="240" required></label><button type="submit">Добавить травму</button></form>'+(s.injuries.length?'<ul class="injury-list">'+s.injuries.map((text,i)=>'<li><span>'+esc(text)+'</span><button type="button" data-heal="'+i+'" aria-label="Вылечить: '+esc(text)+'">Вылечить</button></li>').join('')+'</ul>':'<p>Активных травм нет.</p>'))+'</div>'+
    '<div class="sheet-columns"><div>'+attributes+box('Спасброски','<ul class="score-ledger">'+saves+'</ul>')+box('Навыки · пассивная внимательность '+(10+d.modifiers[4]+d.proficiency*trained('',12)-(s.exhaustion>=1?5:0)),'<ul class="score-ledger">'+skillRows+'</ul>')+'</div><div>'+box('Оружие, доспехи и метки износа','<p>1 метка: −1 · 2 метки: сломано</p><ul class="gear-list">'+gearList+'</ul><p>Кошель '+esc(d.funds)+' сг · Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.</p>')+'<div class="folio-grid">'+box('Дары и особенности',listText(abilityData))+box('Уязвимости и помехи',listText(danger))+'</div>'+spellTracker+spell+box('Внешность, цель и тайный секрет','<p>'+esc(s.goal||s.motivation||'—')+'</p>'+stepButton('toggle-secret',s.secretHidden?'Показать секрет':'Скрыть секрет')+'<p'+(s.secretHidden?' hidden':'')+'>'+esc(s.secret||'—')+'</p>')+'</div></div>';
   root.querySelector('#class-note').textContent=app.classNotes[s.className] || '';
@@ -357,6 +371,7 @@ app.renderSheet = root => {
   refresh();save();
  };
  root.onsubmit=e=>{
+  if(e.target.id==='hp-delta'){e.preventDefault();const value=e.target.elements.delta.value.trim().replace('−','-');if(!/^[+-]\d{1,6}$/.test(value)){notify('Укажи число со знаком, например −11 или +5.');return}changeHp(Number(value));numbers();save();root.querySelector('#hp-delta input').focus();return}
   if(e.target.id==='injury-form'){e.preventDefault();const value=e.target.elements.injury.value.trim().slice(0,240);if(value){s.injuries.push(value);numbers();save();root.querySelector('#injury-form input').focus()}return}
   if(e.target.id!=='new-item')return;
   e.preventDefault();const i=Object.fromEntries(new FormData(e.target));
@@ -386,6 +401,8 @@ app.renderSheet = root => {
   const heal=e.target.closest('[data-heal]');if(heal){const index=Number(heal.dataset.heal);if(index>=0&&index<s.injuries.length){s.injuries.splice(index,1);numbers();save()}return}
   const track=e.target.closest('[data-track]');
   if(track){const key=track.dataset.track, n=Number(track.dataset.value);s[key]=s[key]===n?n-1:n;const max=app.calculate(s).hp;if(s.hp!==''&&s.hp>max)s.hp=max;refresh();save();return}
+  const equip=e.target.closest('[data-equip]');
+  if(equip){const item=s.inventory[Number(equip.dataset.equip)];if(item?.qty>0&&Number(item.wear)!==2){const enable=!item.worn;for(const other of s.inventory)if(other.kind===item.kind)other.worn=false;item.worn=enable;refresh();save()}return}
   const wear=e.target.closest('[data-wear]');
   if(wear){const item=s.inventory[Number(wear.dataset.wear)], n=Number(wear.dataset.value);if(item)item.wear=item.wear===n?n-1:n;refresh();save();return}
   const adjust=e.target.closest('[data-adjust]');
@@ -449,7 +466,7 @@ app.renderSheet = root => {
    refresh();save();return;
   }
   case 'hp-up':
-  case 'hp-down':{const d=app.calculate(s);if(s.exhaustion>=6)return;if(b.dataset.action==='hp-down'&&s.temp>0){s.temp--;break}s.hp=Math.max(0,Math.min(d.hp,(s.hp===''?d.hp:Number(s.hp)||0)+(b.dataset.action==='hp-up'?1:-1)));break}
+  case 'hp-down':changeHp(b.dataset.action==='hp-up'?1:-1);break
   case 'spend-hit-die':{const d=app.calculate(s);if(diceLeft()===0||s.exhaustion>=6)return;const current=s.hp===''?d.hp:Number(s.hp)||0;if(current>=d.hp)return;s.hitDice=diceLeft()-1;s.hp=Math.min(d.hp,current+Math.max(1,1+Math.floor(Math.random()*d.die)+d.modifiers[2]));break}
   case 'clear-exhaustion':s.exhaustion=0;break;
   case 'short-rest':s.deadFail=0;if(s.className==='Колдун')s.spentSlots={};break;

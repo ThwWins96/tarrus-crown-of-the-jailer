@@ -29,9 +29,13 @@ requestAnimationFrame(background);
 addEventListener('resize',()=>{if(reduced.matches)background(0)});
 const stars=Array.from({length:165},(_,i)=>[(Math.sin(i*67.27)*.5+.5)*640,(Math.cos(i*31.72)*.5+.5)*350,i%11===0?1.3:.55]);
 app.drawSky = (canvas,days) => {
-  const ctx=canvas.getContext('2d'), near=1-days/120;
-  const gradient=ctx.createLinearGradient(0,0,0,350);gradient.addColorStop(0,'#0a0b15');gradient.addColorStop(1,'#2b171b');ctx.fillStyle=gradient;ctx.fillRect(0,0,640,350);
+  const ctx=canvas.getContext('2d'), near=Math.max(0,Math.min(1,1-days/120));
+  const gradient=ctx.createLinearGradient(0,0,0,350);gradient.addColorStop(0,'#080d20');gradient.addColorStop(.53,'#1b2945');gradient.addColorStop(1,'#6b342f');ctx.fillStyle=gradient;ctx.fillRect(0,0,640,350);
   for(const [x,y,r] of stars){ctx.fillStyle=r>1?'#f3d5b0bb':'#ded9fc88';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+  for(const [x,y,r,col] of [[70,145,210,'#8db9ed32'],[475,130,225,'#a18ff430'],[330,278,193,'#f8855436']]){
+    const glow=ctx.createRadialGradient(x,y,0,x,y,r);glow.addColorStop(0,col);glow.addColorStop(1,'#0000');ctx.fillStyle=glow;ctx.fillRect(0,0,640,350);
+  }
+  ctx.setLineDash([3,7]);ctx.strokeStyle='#dabb805f';ctx.beginPath();ctx.ellipse(329,157,251,103,-.29,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   ctx.strokeStyle='#b49b7e38';ctx.beginPath();ctx.ellipse(325,146,223,84,-.31,0,Math.PI*2);ctx.stroke();
   function moon(x,y,r,bright,dark,glow){
     const paint=ctx.createRadialGradient(x-r*.32,y-r*.35,r*.1,x,y,r);paint.addColorStop(0,bright);paint.addColorStop(1,dark);
@@ -41,6 +45,12 @@ app.drawSky = (canvas,days) => {
     ctx.restore();
   }
   moon(239,127,52,'#eee7dd','#8e8593','#c0b8dc');moon(510-202*near,132-20*near,23,'#e36d52','#5b1424','#e84247');
+  ctx.save();ctx.font='bold 15px Georgia';ctx.fillStyle='#f6dfb4';ctx.textAlign='center';
+  ctx.fillText('Бледная Дева',239,201);ctx.fillText('Кровавая Искра',510-202*near,163-20*near);
+  ctx.textAlign='left';ctx.font='12px Georgia';ctx.fillStyle='#e6cba4';ctx.fillText('Наблюдение · зимнее солнцестояние',22,26);ctx.restore();
+  ctx.fillStyle='#0b1022';ctx.beginPath();ctx.moveTo(0,350);ctx.lineTo(0,309);
+  for(let x=0;x<=640;x+=20){const y=311+Math.sin(x*.035)*11+Math.sin(x*.13)*6;ctx.lineTo(x,y)}
+  ctx.lineTo(640,350);ctx.closePath();ctx.fill();
   const seal=ctx.createRadialGradient(320,280,0,320,280,79);
   seal.addColorStop(0,'rgba(224,55,53,'+(.09+near*.5)+')');seal.addColorStop(1,'#d73b3000');ctx.fillStyle=seal;ctx.fillRect(235,195,170,155);
   ctx.strokeStyle='rgba(245,119,83,'+(.28+near*.7)+')';
