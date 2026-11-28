@@ -106,7 +106,7 @@ app.renderSheet = root => {
    [['Заполнить навыки класса',picked().length>=skillLimit()],['Заполнить языковые слоты',choices>=languageLimit()],['Выбрать компетентности',skills.filter((_,i)=>trained('',i)===2).length>=expertiseLimit()]],
    [['Выбрать стартовый комплект или указать своё снаряжение',s.kitApplied||s.inventory.some(i=>i.qty>0)]],
    [['Выбрать веру',Boolean(s.faith)],['Указать цель или мотивацию',Boolean(s.goal.trim()||s.motivation.trim())]],
-   [['Указать имя',Boolean(s.name.trim())],['Указать пол',Boolean(s.gender.trim())],['Указать возраст',Boolean(s.age.trim())],...reviewLevels().map(level=>['Проверить умения и заклинания за '+level+'-й уровень',Boolean(s.levelNotes[level])]),...improvements().map(level=>['Распределить два повышения характеристик за '+level+'-й уровень',s.levelChoices[level]?.filter(i=>Number.isInteger(i)&&i>=0).length===2])]
+   [['Указать имя',Boolean(s.name.trim())],['Указать пол',Boolean(s.gender.trim())],['Указать возраст',Boolean(s.age.trim())],...reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>['Проверить умения и заклинания за '+level+'-й уровень',Boolean(s.levelNotes[level])]),...improvements().map(level=>['Распределить два повышения характеристик за '+level+'-й уровень',s.levelChoices[level]?.filter(i=>Number.isInteger(i)&&i>=0).length===2])]
   ][s.step]||[];
   root.querySelector('#step-checklist').innerHTML='<strong>Чек-лист шага</strong><ul>'+checks.map(([text,done])=>'<li class="'+(done?'done':'pending')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span> '+esc(text)+'<span class="check-status">'+(done?'Готово':'К заполнению')+'</span></li>').join('')+'</ul>';
  }
@@ -114,12 +114,11 @@ app.renderSheet = root => {
   const pendingSubclass=s.level>1&&s.level>=(app.advancement.subclass[s.className]||99)&&!s.archetype;
   const options=[[-1,'Выбрать характеристику'],...statChoices];
   const allocations=improvements().map(level=>'<section class="folio"><strong>Характеристики · '+level+'-й уровень</strong><p>Распределите два бонуса +1. Можно выбрать одну характеристику дважды. Предел — 20.</p>'+fields(...[0,1].map(i=>label('Бонус '+(i+1),'<select data-advancement="'+level+'" data-choice="'+i+'">'+select(options,s.levelChoices[level]?.[i]??-1)+'</select>')) )+'</section>').join('');
-  const history=reviewLevels().map(level=>({level,gain:[features(level),newSlots(level)?'Новые ячейки заклинаний':''].filter(Boolean).join(' · ')}));
-  const slotInputs=slotCounts().map((total,i)=>total?label('Круг '+(i+1)+' · осталось из '+total,'<input type="number" min="0" max="'+total+'" value="'+remaining(i+1,total)+'" data-spell="'+(i+1)+'">'):'').join('');
+  const history=reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>({level,gain:[features(level),newSlots(level)?'Новые ячейки заклинаний':''].filter(Boolean).join(' · ')}));
   root.querySelector('#level-progress').innerHTML='<div class="row"><strong>Уровень '+s.level+' / 15</strong><button type="button" data-action="level-up" class="wizard-primary" '+(s.level>=15?'disabled':'')+'>Повысить уровень</button></div>'+
    (pendingSubclass?'<p>Требуется выбрать архетип. <button type="button" data-step="3">К классу и магии</button></p>':'')+
-   allocations+(slotInputs?'<h3>Ячейки заклинаний</h3>'+fields(slotInputs):'')+
-   (history.length?'<details><summary>Полученные умения</summary><ul>'+history.map(x=>'<li>'+x.level+'-й уровень · '+esc(x.gain)+' '+check('Учтено','data-reviewed="'+x.level+'"',s.levelNotes[x.level])+'</li>').join('')+'</ul></details>':'')+
+   allocations+
+   (history.length?'<details><summary>Новые умения и заклинания</summary><ul>'+history.map(x=>'<li>'+x.level+'-й уровень · '+esc(x.gain)+' '+'<button type="button" data-dismiss-level="'+x.level+'">Учтено</button>'+'</li>').join('')+'</ul></details>':'')+
    (s.level>1?area('abilities','Записи о новых умениях и заклинаниях'):'');
  }
  function tile(key,value,title,body='',badge='',tone=''){
@@ -255,6 +254,13 @@ app.renderSheet = root => {
   const skillRows=skills.map(([name,i],j)=>'<li><span>'+(trained(name,j)?'● ':'○ ')+esc(name)+'</span>'+roll(bonus(d.modifiers[i]+d.proficiency*trained(name,j)),'1d20',name,d.modifiers[i]+d.proficiency*trained(name,j),'check')+'</li>').join('');
   const cls=app.classGuide[s.className], spellIndex=cls?.spell>=0?cls.spell:s.arcaneSubclass?3:-1;
   const spell=spellIndex>=0?box('Магия и маскировка чар','<p>'+stats[spellIndex]+' · Сл спасброска '+(8+d.proficiency+d.modifiers[spellIndex])+' · Бонус атаки '+bonus(d.proficiency+d.modifiers[spellIndex])+'</p><p>Маскировка чар: заговор — Сл 11, 1-й круг — Сл 13, 2-й круг — Сл 14. При вербальном компоненте рядом со свидетелями — помеха.</p>'):'';
+  const trackSlots=slotCounts().flatMap((total,i)=>{
+   if(!total)return [];
+   const rank=i+1,left=remaining(rank,total);
+   const control=(delta,text,disabled)=>'<button type="button" data-slot-rank="'+rank+'" data-slot-change="'+delta+'" aria-label="'+(delta<0?'Потратить':'Вернуть')+' ячейку '+rank+'-го круга" '+(disabled?'disabled':'')+'>'+text+'</button>';
+   return ['<div class="slot-counter"><strong>'+rank+'-й круг</strong><div class="row">'+control(-1,'−',left===0)+'<output aria-label="Осталось '+left+' из '+total+'">'+left+' / '+total+'</output>'+control(1,'+',left===total)+'</div></div>'];
+  });
+  const spellTracker=trackSlots.length?box(s.className==='Колдун'?'Ячейки магии договора':'Ячейки заклинаний','<div class="slot-grid">'+trackSlots.join('')+'</div><p>Долгий отдых восстанавливает все ячейки'+(s.className==='Колдун'?', а магию договора восстанавливает и короткий отдых.':'.')+'</p>'):'';
   const identityLine=[ancestry.name,s.className+(s.archetype?' («'+s.archetype+'»)':''),s.level+'-й уровень',s.gender,s.age?'Возраст: '+s.age:''].filter(Boolean).join(' · ');
   const abilityData=[ancestry.traits,app.backgroundNotes[s.background]||app.creationRules.aliases[s.background]?.[1],app.featGuide[s.feat]?.desc].filter(Boolean);
   const danger=app.raceGuide.find(r=>r.name===ancestry.name||r.name.startsWith(ancestry.name+' ('))?.flaws||[];
@@ -263,16 +269,13 @@ app.renderSheet = root => {
    '<div class="folio-grid">'+box('Право на оружие в городе','<p>'+esc(estate?.weaponLaw||'Выберите сословие.')+'</p>')+box('Языки и грамотность','<p>'+esc([...nativeLanguages(),...s.languageSlots.filter(Boolean).map(v=>v.startsWith('read:')?v.slice(5)+' (чтение и письмо)':v.slice(4))].join(' · '))+'</p><small>'+esc(estate?.literacyLabel||'')+'</small>')+'</div>'+
    '<div class="battle-grid">'+box('Класс доспеха','<output>'+d.ac+'</output>')+box('Инициатива','<output>'+bonus(d.modifiers[1]+(s.feat==='alert'?5:0))+'</output><p>Скорость '+d.speed+' фт.</p>')+box('Текущие / максимальные хиты ('+s.level+'к'+d.die+')','<div class="row hp-track">'+stepButton('hp-down','−')+'<output>'+hpNow+' / '+d.hp+'</output>'+stepButton('hp-up','+')+'</div>'+fields(input('temp','Временные хиты','number','min="0"'))+'<div class="row">'+stepButton('short-rest','Короткий отдых · 8 ч.')+stepButton('long-rest','Долгий отдых · 3 дня')+'</div><p>Кости хитов: '+diceLeft()+' / '+maxDice()+'</p>'+(s.hitDice===0?'':stepButton('spend-hit-die','Потратить кость хитов')))+box('Порог шока','<output>'+Math.floor(d.hp/2)+'</output><p>Спасбросок Тел. Сл 15</p>')+'</div>'+
    '<div class="folio-grid folio-triple">'+box('Истощение',marker('exhaustion',s.exhaustion,6)+' '+stepButton('clear-exhaustion','Сброс')+'<p>'+esc(exhaustionEffects.slice(s.exhaustion?1:0,s.exhaustion+1).join(' · '))+'</p>')+box('Затяжные провалы смерти',marker('deadFail',s.deadFail,3)+' '+stepButton('short-rest','Отдых (сброс)')+'<p>Лечение в бою сохраняет провалы.</p>')+box('Активные тяжёлые травмы','<form id="injury-form" class="stack"><label>Запись о травме<input name="injury" maxlength="240" required></label><button type="submit">Добавить травму</button></form>'+(s.injuries.length?'<ul class="injury-list">'+s.injuries.map((text,i)=>'<li><span>'+esc(text)+'</span><button type="button" data-heal="'+i+'" aria-label="Вылечить: '+esc(text)+'">Вылечить</button></li>').join('')+'</ul>':'<p>Активных травм нет.</p>'))+'</div>'+
-   '<div class="sheet-columns"><div>'+attributes+box('Спасброски','<ul class="score-ledger">'+saves+'</ul>')+box('Навыки · пассивная внимательность '+(10+d.modifiers[4]+d.proficiency*trained('',12)-(s.exhaustion>=1?5:0)),'<ul class="score-ledger">'+skillRows+'</ul>')+'</div><div>'+box('Оружие, доспехи и метки износа','<p>1 метка: −1 · 2 метки: сломано</p><ul class="gear-list">'+gearList+'</ul><p>Кошель '+esc(d.funds)+' сг · Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.</p>')+'<div class="folio-grid">'+box('Дары и особенности',listText(abilityData))+box('Уязвимости и помехи',listText(danger))+'</div>'+spell+box('Внешность, цель и тайный секрет','<p>'+esc(s.goal||s.motivation||'—')+'</p>'+stepButton('toggle-secret',s.secretHidden?'Показать секрет':'Скрыть секрет')+'<p'+(s.secretHidden?' hidden':'')+'>'+esc(s.secret||'—')+'</p>')+'</div></div>';
+   '<div class="sheet-columns"><div>'+attributes+box('Спасброски','<ul class="score-ledger">'+saves+'</ul>')+box('Навыки · пассивная внимательность '+(10+d.modifiers[4]+d.proficiency*trained('',12)-(s.exhaustion>=1?5:0)),'<ul class="score-ledger">'+skillRows+'</ul>')+'</div><div>'+box('Оружие, доспехи и метки износа','<p>1 метка: −1 · 2 метки: сломано</p><ul class="gear-list">'+gearList+'</ul><p>Кошель '+esc(d.funds)+' сг · Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фн.</p>')+'<div class="folio-grid">'+box('Дары и особенности',listText(abilityData))+box('Уязвимости и помехи',listText(danger))+'</div>'+spellTracker+spell+box('Внешность, цель и тайный секрет','<p>'+esc(s.goal||s.motivation||'—')+'</p>'+stepButton('toggle-secret',s.secretHidden?'Показать секрет':'Скрыть секрет')+'<p'+(s.secretHidden?' hidden':'')+'>'+esc(s.secret||'—')+'</p>')+'</div></div>';
   root.querySelector('#class-note').textContent=app.classNotes[s.className] || '';
   root.querySelector('#background-note').textContent=app.backgroundNotes[s.background] || '';
   const archetype={Воин:'Мистический рыцарь',Плут:'Мистический ловкач'}[s.className];
   root.querySelector('#arcane-subclass').innerHTML=archetype?check(archetype,'data-field="arcaneSubclass"',s.arcaneSubclass):'';
   root.querySelector('#proficiency').textContent='Бонус мастерства '+bonus(d.proficiency)+' · '+s.level+' × к'+d.die;
-  const available=app.spellSlots(s);
-  root.querySelector('#spell-slots').innerHTML=available.some(Boolean)?
-   '<h3>'+(s.className==='Колдун'?'Ячейки магии договора':'Ячейки заклинаний')+'</h3>'+fields(...available.map((total,i)=>total?label('Круг '+(i+1)+' · максимум '+total,'<input type="number" min="0" max="'+total+'" value="'+remaining(i+1,total)+'" data-spell="'+(i+1)+'">'):''))
-   :'<p class="muted">На этом уровне ячеек заклинаний нет.</p>';
+  root.querySelector('#spell-slots').innerHTML=slotCounts().some(Boolean)?'<button type="button" data-step="8">Ячейки заклинаний на листе персонажа</button>':'';
   root.querySelector('#funds').textContent='Капитал '+d.funds.toLocaleString('ru-RU')+' сг';
   root.querySelector('#load').innerHTML='<p class="load-caption">Вес монет: '+d.coinWeight.toLocaleString('ru-RU')+' фн. · '+(d.weight>d.capacity?'Перегруз':d.weight>d.capacity*2/3?'Предельная нагрузка':d.weight>d.capacity/3?'Тяжёлая нагрузка':'Нормальная нагрузка')+'</p><label>Нагрузка '+d.weight.toLocaleString('ru-RU')+' / '+d.capacity+' фунтов'+(d.weight>d.capacity?' · перегруз':'')+(d.missing?' · вес части предметов не указан':'')+'<progress max="'+Math.max(1,d.capacity)+'" value="'+Math.max(0,d.weight)+'"></progress></label>';
 
@@ -318,7 +321,6 @@ app.renderSheet = root => {
    if(t.type==='number')t.value=v;
    refresh();save();return;
   }
-  if(t.dataset.reviewed!==undefined){s.levelNotes[t.dataset.reviewed]=t.checked;checklist();save();return}
   if(t.dataset.advancement!==undefined){
    const level=Number(t.dataset.advancement), index=Number(t.dataset.choice), choice=Number(t.value);
    if(!improvements().includes(level)||![0,1].includes(index)||choice<-1||choice>=6)return;
@@ -363,6 +365,24 @@ app.renderSheet = root => {
   s.inventory.push(i);e.target.reset();writeItems();numbers();save();
  };
  root.onclick=e=>{
+  const slotButton=e.target.closest('[data-slot-rank]');
+  if(slotButton){
+   const rank=Number(slotButton.dataset.slotRank), delta=Number(slotButton.dataset.slotChange), total=slotCounts()[rank-1];
+   if(total&&(delta===1||delta===-1)){
+    const next=Math.max(0,Math.min(total,remaining(rank,total)+delta));
+    s.spentSlots[slotKey(rank)]=total-next;
+    numbers();save();
+    const controls=[...root.querySelectorAll('[data-slot-rank="'+rank+'"]')];
+    (controls.find(btn=>!btn.disabled&&Number(btn.dataset.slotChange)===delta)||controls.find(btn=>!btn.disabled))?.focus();
+   }
+   return;
+  }
+  const dismiss=e.target.closest('[data-dismiss-level]');
+  if(dismiss){
+   const level=Number(dismiss.dataset.dismissLevel);
+   if(reviewLevels().includes(level)){s.levelNotes[level]=true;levelPanel();checklist();save();root.querySelector('[data-dismiss-level], [data-action="level-up"]:not([disabled])')?.focus()}
+   return;
+  }
   const heal=e.target.closest('[data-heal]');if(heal){const index=Number(heal.dataset.heal);if(index>=0&&index<s.injuries.length){s.injuries.splice(index,1);numbers();save()}return}
   const track=e.target.closest('[data-track]');
   if(track){const key=track.dataset.track, n=Number(track.dataset.value);s[key]=s[key]===n?n-1:n;const max=app.calculate(s).hp;if(s.hp!==''&&s.hp>max)s.hp=max;refresh();save();return}

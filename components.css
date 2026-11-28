@@ -94,3 +94,5 @@ body{background-color:var(--bg-void);background-image:radial-gradient(ellipse at
 .injury-list li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.25rem 0}
 .injury-list span{overflow-wrap:anywhere}
 .mechanics-grid .example{border-left:3px solid var(--accent-gold);padding-left:.75rem;color:#e1caa5}
+
+.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.55rem;margin:.6rem 0}.slot-counter{background:#e9d9b7;border:1px solid #bc9c70;border-radius:6px;padding:.55rem;text-align:center}.slot-counter .row{justify-content:center;gap:.4rem;margin-top:.25rem;flex-wrap:nowrap}#wizard-parchment .slot-counter output{font-size:1.12rem;white-space:nowrap}#wizard-parchment .slot-counter button:disabled{opacity:.55;cursor:default}
