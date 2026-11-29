@@ -360,3 +360,37 @@
   .dice-console [data-free-die] { min-width:3rem; border-color:#aa8252; }
   .dice-console [role=status]:not(:empty) { padding:.7rem; border:1px solid #ae865966; color:#ffe2a8; }
 }
+
+@media screen {
+  body[data-theme=star-atlas] .wizard button.folio-choice[aria-pressed=false]:enabled {
+    border-color:#bb9863;
+    background-color:#1b2a44;
+  }
+  body[data-theme=star-atlas] .wizard button.folio-choice[aria-pressed=false]:enabled:hover {
+    border-color:#f4cc88;
+    background-color:#304564;
+  }
+  body[data-theme=star-atlas] .wizard button.folio-choice[aria-pressed=true] {
+    border-color:#f4cc88;
+    background-color:#354866;
+  }
+  body[data-theme=star-atlas] .wizard select:enabled { border-color:#bb9863; cursor:pointer; }
+  .class-law-picker {
+    padding:1rem;
+    margin-block:1rem;
+    border:1px solid var(--iron-edge);
+    border-radius:.45rem;
+  }
+  .class-law-picker label { font-weight:700; }
+  .class-law-picker p { margin:.5rem 0; }
+  .class-law-key {
+    display:flex;
+    flex-wrap:wrap;
+    gap:.35rem 1rem;
+    margin:.5rem 0 0;
+    padding:0;
+    list-style:none;
+    font-size:.85rem;
+  }
+  .class-law-key li { display:flex; align-items:center; gap:.4rem; }
+}

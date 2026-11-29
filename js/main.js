@@ -224,14 +224,14 @@ function placeRelic(page){
  else (anchor||main).append(badge);
 }
 
-const themes=[['ember','Пепел и золото'],['moon','Серебряная ночь'],['verdant','Туманные земли'],['star-atlas','Звёздный атлас']];
+const defaultTheme='star-atlas';const themes=[['ember','Пепел и золото'],['moon','Серебряная ночь'],['verdant','Туманные земли'],['star-atlas','Звёздный атлас']];
 const toolbar=document.createElement('div');
 toolbar.className='site-tools row';
-toolbar.innerHTML='<label>Тема<select aria-label="Тема сайта">'+select(themes,'ember')+'</select></label><button type="button">Кубики</button>';
+toolbar.innerHTML='<label>Тема<select aria-label="Тема сайта">'+select(themes,defaultTheme)+'</select></label><button type="button">Кубики</button>';
 document.querySelector('.mast').append(toolbar);
 const themePicker=toolbar.querySelector('select');
-try{themePicker.value=localStorage.getItem('tarrus.theme')||'ember'}catch{}
-if(!themePicker.value)themePicker.value='ember';
+try{themePicker.value=localStorage.getItem('tarrus.theme')||defaultTheme}catch{}
+if(!themePicker.value)themePicker.value=defaultTheme;
 function applyTheme(){
  document.body.dataset.theme=themePicker.value;
  if(themePicker.value==='star-atlas'){
