@@ -53,7 +53,7 @@ app.renderSheet = root => {
  field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Справа видна сводка, а на последнем шаге появится лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
  field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div><div id="ancestry"></div>',1)+
  field('Шаг 2А · Юридический статус','<h2>Выберите сословие Тарруса</h2><div id="estate-cards"></div><div id="estate-note"></div>',2)+field('Шаг 2Б · Жизненный опыт','<h2>Выберите предысторию</h2><div id="background-cards"></div><p id="background-note" hidden></p>',2)+
- field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+'<div class="class-law-picker">'+dropdown('lawPlace','Государство для проверки законов',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<p>Выберите, чьи законы сравнить. Цвет точки на карточке показывает, как здесь относятся к классу и его магии. Сам класс выбирается отдельно.</p><ul class="class-law-key"><li><span class="law-dot legal"></span>Разрешено</li><li><span class="law-dot blessed"></span>С условиями или под надзором</li><li><span class="law-dot outlaw"></span>Запрещено</li></ul></div><div id="class-cards"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
+ field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
  field('Характеристики и порог выживания','<h2>Распределение характеристик</h2><div id="score-tools"></div><details class="folio stat-guide" open><summary>Как работают характеристики и покупка очков</summary><div class="folio-grid"><section><strong>1. Значение и модификатор</strong><p>Значение отражает возможности героя. К броску d20 прибавляется модификатор: (значение − 10) ÷ 2 с округлением вниз.</p><div class="row"><span>8–9 · −1</span><span>10–11 · 0</span><span>12–13 · +1</span><span>14–15 · +2</span><span>16–17 · +3</span></div></section><section><strong>2. Покупка очков</strong><p>Все шесть характеристик начинаются с 8. Доступно 27 очков. Повышение до 13 стоит по 1 очку за шаг. Переход к 14 и 15 стоит по 2 очка. Базовое значение ограничено 15, затем прибавляются бонусы народа и черты.</p></section></div><strong>3. За что отвечает каждая характеристика в Остмарке</strong><div class="folio-grid folio-triple"><p><b>Сила</b> — ближний бой, Атлетика и переносимый вес.</p><p><b>Ловкость</b> — стрельба, защита, инициатива, скрытность и маскировка чар.</p><p><b>Телосложение</b> — хиты, выносливость и порог шока.</p><p><b>Интеллект</b> — алхимия, расследование, знания и магия книжников.</p><p><b>Мудрость</b> — внимательность, выживание, медицина и божественная магия.</p><p><b>Харизма</b> — переговоры, обман, запугивание и магия бардов.</p></div></details>'+'<div id="stats" class="fields"></div>',4)+
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
  field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>'<div class="folio wallet-amount"><strong>'+name+'</strong><output data-wallet="'+i+'">'+s.coins[i]+'</output></div>'))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
@@ -326,4 +326,164 @@ app.renderSheet = root => {
    if(['race','plus','minor'].includes(k))v=Number(v);
    if(k==='mode'&&v!=='manual')s.scores=v==='standard'?[...app.standard]:Array(6).fill(8);
    if(k==='featAttribute')v=Number(v);
-   if(k==='archetype')s.arcaneSubclass=/^Мистический (�
+   if(k==='archetype')s.arcaneSubclass=/^Мистический (рыцарь|ловкач)/.test(v);
+   if(k==='literacy'&&v)s.language='';
+   if(k==='language'&&v)s.literacy='';
+   if(k==='className'&&v!==s.className){s.arcaneSubclass=false;s.hitDie=''}
+   if(k==='race')s.minor=app.races[v].asi[1]??1;
+   if(k==='plus'&&v===Number(s.minor))s.minor=(v+1)%6;
+   s[k]=v;
+   if(t.type==='number')t.value=v;
+   refresh();save();return;
+  }
+  if(t.dataset.advancement!==undefined){
+   const level=Number(t.dataset.advancement), index=Number(t.dataset.choice), choice=Number(t.value);
+   if(!improvements().includes(level)||![0,1].includes(index)||choice<-1||choice>=6)return;
+   const oldMax=app.calculate(s).hp;
+   const previous=s.levelChoices[level]||[-1,-1], next=[...previous];next[index]=-1;s.levelChoices[level]=next;
+   if(choice<0||app.calculate(s).totals[choice]<20)next[index]=choice;
+   else {s.levelChoices[level]=previous;notify('Эта характеристика уже достигла предела 20.')}
+   if(typeof s.hp==='number'&&s.hp>0){const max=app.calculate(s).hp;s.hp=Math.max(0,Math.min(max,s.hp+max-oldMax))}
+   refresh();save();return;
+  }
+  if(t.dataset.spell!==undefined){
+   const rank=Number(t.dataset.spell), total=app.spellSlots(s)[rank-1]||0;
+   s.spentSlots[slotKey(rank)]=total-Math.min(total,Math.max(0,Math.trunc(Number(t.value)||0)));
+   t.value=remaining(rank,total);save();return;
+  }
+  if(t.dataset.score!==undefined){
+   const i=+t.dataset.score, old=s.scores[i], next=Math.trunc(Number(t.value));
+   if(s.mode==='standard'){const other=s.scores.indexOf(next);if(other>=0)s.scores[other]=old;s.scores[i]=next}
+   else if(s.mode==='point'){const scores=[...s.scores];scores[i]=Math.min(15,Math.max(8,next));if(scores.reduce((sum,x)=>sum+app.cost[x-8],0)<=27)s.scores=scores}
+   else s.scores[i]=Math.max(1,Math.min(30,next));
+  }
+  if(t.dataset.language!==undefined){
+   const i=Number(t.dataset.language), value=t.value;
+   if(i<languageLimit()&&(!value||languageOptions().some(([v])=>v===value))&&(!value||!s.languageSlots.includes(value)||s.languageSlots[i]===value))s.languageSlots[i]=value;
+  }
+  if(t.dataset.skill!==undefined){const i=Number(t.dataset.skill);if(!fixedSkills().has(i)&&pool().includes(i)&&(!t.checked||picked().includes(i)||picked().length<skillLimit()))s.skills[i]=t.checked?1:0}
+  if(t.dataset.expert!==undefined){const i=Number(t.dataset.expert);if(expertiseLimit()>0&&trained('',i)>0&&(!t.checked||skills.filter((_,k)=>trained('',k)===2).length<expertiseLimit()))s.skills[i]=t.checked?2:picked().includes(i)?1:0}
+  if(t.dataset.condition!==undefined){
+   if(t.dataset.condition==='Истощён'){s.exhaustion=t.checked?Math.max(1,s.exhaustion):0;root.querySelector('[data-field="exhaustion"]').value=s.exhaustion}
+   else s.conditions[t.dataset.condition]=t.checked;
+  }
+  if(t.dataset.weapon!==undefined)s.inventory[t.dataset.weapon].trained=t.checked;
+  if(t.dataset.worn!==undefined){const item=s.inventory[t.dataset.worn];s.inventory.filter(i=>i.kind===item.kind).forEach(i=>i.worn=false);item.worn=t.checked}
+  refresh();save();
+ };
+ root.onsubmit=e=>{
+  if(e.target.id==='hp-delta'){e.preventDefault();const value=e.target.elements.delta.value.trim().replace('−','-');if(!/^[+-]\d{1,6}$/.test(value)){notify('Укажи число со знаком, например −11 или +5.');return}changeHp(Number(value));numbers();save();root.querySelector('#hp-delta input').focus();return}
+  if(e.target.id==='injury-form'){e.preventDefault();const value=e.target.elements.injury.value.trim().slice(0,240);if(value){s.injuries.push(value);numbers();save();root.querySelector('#injury-form input').focus()}return}
+  if(e.target.id!=='new-item')return;
+  e.preventDefault();const i=Object.fromEntries(new FormData(e.target));
+  i.name=i.name.trim();if(!i.name)return;
+  i.weight=i.weight===''?null:Number(i.weight);i.qty=1;i.rounds=0;
+  s.inventory.push(i);e.target.reset();writeItems();numbers();save();
+ };
+ root.onclick=e=>{
+  const slotButton=e.target.closest('[data-slot-rank]');
+  if(slotButton){
+   const rank=Number(slotButton.dataset.slotRank), delta=Number(slotButton.dataset.slotChange), total=slotCounts()[rank-1];
+   if(total&&(delta===1||delta===-1)){
+    const next=Math.max(0,Math.min(total,remaining(rank,total)+delta));
+    s.spentSlots[slotKey(rank)]=total-next;
+    numbers();save();
+    const controls=[...root.querySelectorAll('[data-slot-rank="'+rank+'"]')];
+    (controls.find(btn=>!btn.disabled&&Number(btn.dataset.slotChange)===delta)||controls.find(btn=>!btn.disabled))?.focus();
+   }
+   return;
+  }
+  const dismiss=e.target.closest('[data-dismiss-level]');
+  if(dismiss){
+   const level=Number(dismiss.dataset.dismissLevel);
+   if(reviewLevels().includes(level)){s.levelNotes[level]=true;levelPanel();checklist();save();root.querySelector('[data-dismiss-level], [data-action="level-up"]:not([disabled])')?.focus()}
+   return;
+  }
+  const heal=e.target.closest('[data-heal]');if(heal){const index=Number(heal.dataset.heal);if(index>=0&&index<s.injuries.length){s.injuries.splice(index,1);numbers();save()}return}
+  const track=e.target.closest('[data-track]');
+  if(track){const key=track.dataset.track, n=Number(track.dataset.value);s[key]=s[key]===n?n-1:n;const max=app.calculate(s).hp;if(s.hp!==''&&s.hp>max)s.hp=max;refresh();save();return}
+  const equip=e.target.closest('[data-equip]');
+  if(equip){const item=s.inventory[Number(equip.dataset.equip)];if(item?.qty>0&&Number(item.wear)!==2){const enable=!item.worn;for(const other of s.inventory)if(other.kind===item.kind)other.worn=false;item.worn=enable;refresh();save()}return}
+  const wear=e.target.closest('[data-wear]');
+  if(wear){const item=s.inventory[Number(wear.dataset.wear)], n=Number(wear.dataset.value);if(item)item.wear=item.wear===n?n-1:n;refresh();save();return}
+  const adjust=e.target.closest('[data-adjust]');
+  if(adjust&&s.mode==='point'){
+   const i=Number(adjust.dataset.adjust), delta=Number(adjust.dataset.delta), next=s.scores[i]+delta;
+   const proposed=s.scores.map((n,index)=>index===i?next:n);
+   if(next>=8&&next<=15&&proposed.reduce((sum,n)=>sum+app.cost[n-8],0)<=27){s.scores=proposed;refresh();save()}
+   return;
+  }
+  const choice=e.target.closest('[data-pick]');
+  if(choice){
+   const {pick,value}=choice.dataset, oldMaximum=app.calculate(s).hp;
+   if(pick==='race'){s.race=Number(value);s.minor=app.races[s.race].asi[1]??1}
+   else if(pick==='className'&&value!==s.className){s.className=value;s.archetype='';s.arcaneSubclass=false;s.hitDie=''}
+ 
+   else if(pick==='feat'&&value!==s.feat){s.feat=value;s.featAttribute=-1}
+   else if(pick==='estate')app.selectEstate(s,value);
+   else if(['background','faith'].includes(pick))s[pick]=value;
+   if(['race','className','feat'].includes(pick)&&typeof s.hp==='number'&&s.hp>0){const max=app.calculate(s).hp;s.hp=Math.max(0,Math.min(max,s.hp+max-oldMaximum))}
+   refresh();save();return;
+  }
+  const filterBtn=e.target.closest('[data-filter]');if(filterBtn){continent=filterBtn.dataset.filter;numbers();return}
+  const kitBtn=e.target.closest('[data-kit]');
+  if(kitBtn&&!s.kitApplied){
+   const kit=app.classGuide[s.className]?.kits[+kitBtn.dataset.kit];if(!kit)return;
+   const kinds={weapon:'weapon',armor:'armor',shield:'shield',ammo:'ammo'};
+   for(const it of kit.items){
+    const kind=kinds[it.category]||'item', ammo=it.ammoType==='bolts'?'Болты':it.ammoType==='arrows'?'Стрелы':'';
+    s.inventory.push({name:it.name,kind,qty:1,weight:it.weight,price:(it.costCopper||0)/10,description:it.note||it.props||'',armor:it.armorType,ac:it.acBase,damage:it.dmg?.match(/^[0-9]+d[0-9]+/)?.[0],ammo,rounds:ammo?20:0,worn:['armor','shield'].includes(kind)&&!s.inventory.some(x=>x.kind===kind&&x.worn)});
+   }
+   s.kitApplied=true;refresh();save();return;
+  }
+  const stepButton=e.target.closest('[data-step]');if(stepButton){stepTo(stepButton.dataset.step,true);return}
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const i=s.inventory[b.dataset.item];
+  switch(b.dataset.action){
+  case 'add': {const item=app.equipment[Number(root.querySelector('#gear').value)];const saved=s.inventory.find(i=>i.id===item.id);if(saved)saved.qty++;else s.inventory.push({...item,qty:1,rounds:0});break}
+  case 'plus':i.qty++;break;
+  case 'subtract':i.qty=Math.max(0,i.qty-1);if(!i.qty)i.worn=false;break;
+  case 'remove':s.inventory.splice(+b.dataset.item,1);break;
+  case 'fire':i.rounds=Math.max(0,(i.rounds||0)-1);break;
+  case 'recover':i.rounds=(i.rounds||0)+1;break;
+  case 'refill':i.rounds=Math.max(i.rounds||0,20);break;
+  case 'level-up':{
+   if(s.level>=15)return;
+   const before=app.calculate(s), oldSlots=slotCounts(), oldDice=diceLeft();
+   s.level++;
+   s.hitDice=oldDice+1;
+   const after=app.calculate(s);
+   if(typeof s.hp==='number'&&s.hp>0)s.hp=Math.min(after.hp,s.hp+after.hp-before.hp);
+   const gained=['Уровень '+s.level,'+'+(after.hp-before.hp)+' к максимуму хитов','+1 кость хитов'];
+   if(after.proficiency>before.proficiency)gained.push('Бонус мастерства +'+after.proficiency);
+   const slots=slotCounts();
+   if(slots.some((n,i)=>n!==(oldSlots[i]||0))||oldSlots.length!==slots.length)gained.push('Ячейки заклинаний обновлены');
+   const feature=features(s.level);if(feature)gained.push(feature);
+   const reminders=[];
+   if(s.level>=app.advancement.subclass[s.className]&&!s.archetype)reminders.push('выбери архетип');
+   if(improvements().some(level=>s.levelChoices[level]?.filter(i=>i>=0).length!==2))reminders.push('распредели бонусы характеристик');
+   if(feature||slots.some((n,i)=>n>(oldSlots[i]||0)))reminders.push('проверь новые умения и заклинания');
+   notify(gained.join(' · ')+(reminders.length?' | Осталось: '+reminders.join(', '):''));
+   refresh();save();return;
+  }
+  case 'hp-up':
+  case 'hp-down':changeHp(b.dataset.action==='hp-up'?1:-1);break
+  case 'spend-hit-die':{const d=app.calculate(s);if(diceLeft()===0||s.exhaustion>=6)return;const current=s.hp===''?d.hp:Number(s.hp)||0;if(current>=d.hp)return;s.hitDice=diceLeft()-1;s.hp=Math.min(d.hp,current+Math.max(1,1+Math.floor(Math.random()*d.die)+d.modifiers[2]));break}
+  case 'clear-exhaustion':s.exhaustion=0;break;
+  case 'short-rest':s.deadFail=0;if(s.className==='Колдун')s.spentSlots={};break;
+  case 'long-rest':s.deadFail=0;s.exhaustion=Math.max(0,s.exhaustion-1);s.hp='';s.temp=0;s.hitDice='';s.spentSlots={};break;
+  case 'toggle-secret':s.secretHidden=!s.secretHidden;break;
+  case 'secret':s.secret=app.secretPresets[Math.floor(Math.random()*app.secretPresets.length)];root.querySelector('[data-field="secret"]').value=s.secret;save();return;
+  case 'allocate':{const plan=[...(app.classGuide[s.className]?.plan||app.standard)];s.mode='point';s.scores=plan.reduce((sum,v)=>sum+app.cost[v-8],0)<=27?plan:[15,14,13,10,10,10];refresh();save();return}
+  case 'json':app.download();return;
+  case 'import':root.querySelector('#json-file').click();return;
+  case 'print': {
+   const d=app.calculate(s), race=app.races[s.race];
+   const section=(title,lines)=>'<section class="print-section"><h2>'+title+'</h2>'+lines.map(t=>'<div>'+esc(t)+'</div>').join('')+'</section>';
+   app.printSheet('<h1>'+esc(s.name||'Лист персонажа')+'</h1>'+portrait+'<p>'+esc([race.name,s.className,'уровень '+s.level,s.gender,s.age,app.estates.find(x=>x.id===s.estate)?.name,s.background,s.faith,s.motivation,s.goal].filter(Boolean).join(' · '))+'</p>'+section('Характеристики',stats.map((n,i)=>n+' '+d.totals[i]+' ('+bonus(d.modifiers[i])+')'))+section('Бой',['КБ '+d.ac+' · Скорость '+d.speed+' фт. · Мастерство '+bonus(d.proficiency),'Хиты '+(s.exhaustion>=6?0:Math.min(d.hp,s.hp===''?d.hp:s.hp))+' / '+(d.hp??'—')+' · Временные '+s.temp,'Истощение '+s.exhaustion+' · Спасброски от смерти '+s.deadOk+' / '+s.deadFail,...Object.keys(s.conditions).filter(k=>s.conditions[k])])+section('Навыки и спасброски',[...skills.map(([n,i],j)=>n+' '+bonus(d.modifiers[i]+d.proficiency*trained(n,j))),...stats.map((n,i)=>n+' · спасбросок '+bonus(d.modifiers[i]+(saveTrained(i)?d.proficiency:0)))])+section('Инвентарь',s.inventory.map(i=>i.name+' × '+i.qty+(i.worn?' · надето':'')+(i.ammo?' · '+i.ammo+' '+(i.rounds||0):'')).concat(['Капитал '+d.funds+' сг','Вес '+d.weight+' / '+d.capacity+' фунтов']))+section('Способности и заметки',[race.traits,...s.languageSlots.filter(Boolean).map(v=>v.slice(v.indexOf(':')+1)),app.feats.find(x=>x.id===s.feat)?.name,s.training,s.abilities,...app.spellSlots(s).flatMap((total,i)=>total?['Круг '+(i+1)+' · осталось '+remaining(i+1,total)+' из '+total]:[]),s.slots,s.notes,...s.injuries.map(t=>'Травма: '+t)].filter(Boolean)));
+   return;
+  }}
+  writeItems();numbers();save();
+ };
+};
+})();
