@@ -1,0 +1,8 @@
+.character-share {
+  padding: .9rem 1rem;
+  border: 1px solid var(--iron-edge, #ae8659);
+  border-radius: .5rem;
+  background: var(--iron, #162138);
+}
+.character-share p { margin: .4rem 0 0; font-size: .9rem; }
+.character-share [role="status"] { color: var(--brass, #edc48b); }
