@@ -18,10 +18,22 @@ app.roll = (formula,label,modifier=0,disadvantage=false) => {
  cancelAnimationFrame(frame);
  function paint(time){
   const p=reduce?1:Math.min(1,(time-start)/560), angle=(1-p)*5, color=natural===20?'#e7b86e':natural===1?'#db785f':'#b0a9bb';
-  ctx.clearRect(0,0,112,112);ctx.save();ctx.translate(56,56);ctx.rotate(angle);ctx.fillStyle='#29202b';ctx.strokeStyle=color;ctx.lineWidth=2;
-  ctx.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;ctx.lineTo(Math.cos(a)*39,Math.sin(a)*39)}ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.moveTo(0,-39);ctx.lineTo(-19,20);ctx.lineTo(19,20);ctx.closePath();ctx.stroke();
-  ctx.rotate(-angle);ctx.fillStyle='#faf0dc';ctx.font='bold 20px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p===1?(natural||total):1+Math.floor(Math.random()*faces),0,4);
+  ctx.clearRect(0,0,112,112);
+  ctx.save();ctx.translate(56,56);ctx.rotate(angle);
+  const rim=Array.from({length:6},(_,i)=>[39*Math.cos(i*Math.PI/3-Math.PI/2),39*Math.sin(i*Math.PI/3-Math.PI/2)]);
+  const face=[[-18,12],[0,-18],[18,12]];
+  const polygon=(points,fill,edge)=>{
+   ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+   ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=edge;ctx.stroke();
+  };
+  const edge=natural===1?'#db785f':natural===20?'#ffda8a':'#c5a26c';
+  const shades=['#2e4563','#263955','#172740','#0d192d','#1a2d48','#3b5473'];
+  ctx.lineWidth=1.2;
+  polygon(rim,'#1d2d47',edge);
+  rim.forEach((point,i)=>polygon([point,rim[(i+1)%6],face[Math.floor(((i+2)%6)/2)]],shades[i],'#c5a26c9c'));
+  polygon(face,'#243b58',edge);
+  ctx.rotate(-angle);ctx.fillStyle='#fff0d2';ctx.font='bold 22px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(p===1?(natural||total):1+Math.floor(Math.random()*faces),0,4);
   if(natural===20||natural===1)for(let i=0;i<12;i++){const a=i*Math.PI/6,r=38+p*14;ctx.fillStyle=color;ctx.fillRect(Math.cos(a)*r,Math.sin(a)*r,natural===20?3:1,natural===20?3:6)}
   ctx.restore();if(p<1)frame=requestAnimationFrame(paint);
  }

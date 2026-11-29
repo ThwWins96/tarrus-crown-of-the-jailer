@@ -155,6 +155,7 @@
     addSkyControls();
     addCardCovers();
   }
+  document.querySelector('dialog[aria-labelledby="free-dice-title"]')?.classList.add('dice-console');
   decorate();
   window.addEventListener('hashchange', decorate);
 })();
