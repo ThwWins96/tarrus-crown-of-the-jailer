@@ -66,7 +66,7 @@
   let editing=false;
   function draw() {
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
-    const spells=sorted.filter(spell=>(!group.value||matchClass(spell,group.value))&&
+    const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value))&&
       (rank.value===''||spell.rank===+rank.value)&&
       [spell.name,spell.en,...spell.classes.map(c=>c[2]||'')].join(' ').toLowerCase().replaceAll('ё','е').includes(query));
     message.textContent=spells.length?'Найдено: '+spells.length:'Заклинания с такими фильтрами не найдены.';
@@ -85,15 +85,13 @@
         body.append(p);
       }
       if (editing) {
-        const reason=availability(spell,app.sheet);
         const button=node('button');
         button.type='button';
-        button.disabled=Boolean(reason);
         const marker=node('small');
         title.append(marker);
         const update=()=>{
           const active=app.sheet.selectedSpells.includes(spell.en);
-          marker.textContent=active&&!reason?'В листе':reason?'Недоступно':'';
+          marker.textContent=active?'В листе':'';
           button.textContent=active?'Убрать из листа':'Добавить в лист';
           button.setAttribute('aria-pressed',String(active));
         };
@@ -107,7 +105,6 @@
           sync();
         };
         body.append(button);
-        if(reason)body.append(node('p',reason,'spellbook-note'));
       }
       card.append(title,body);
       return card;
