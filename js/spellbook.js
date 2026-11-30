@@ -5,12 +5,13 @@
     'Клирик Света':'Жрец', Колдун:'Колдун', Паладин:'Паладин',
     Следопыт:'Следопыт', Чародей:'Чародей'
   };
-  const names = Object.values(classes).sort((a,b)=>a.localeCompare(b,'ru'));
+  const names = [...Object.values(classes),'Мистический ловкач'].sort((a,b)=>a.localeCompare(b,'ru'));
   const sorted = [...app.spellCatalog].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'ru'));
   const rankName = rank => rank ? rank+'-й круг' : 'Заговор';
   const matchClass = (spell,name) => spell.classes.find(entry=>entry[0]===name);
   const currentClass = sheet => classes[sheet.className] || (
-    sheet.arcaneSubclass && ['Воин','Плут'].includes(sheet.className) ? 'Волшебник' : ''
+    sheet.arcaneSubclass && sheet.className==='Плут' ? 'Мистический ловкач' :
+    sheet.arcaneSubclass && sheet.className==='Воин' ? 'Волшебник' : ''
   );
   function automatic(spell,sheet) {
     const grant=spell.grant;
@@ -62,7 +63,7 @@
   function selection(sheet) {
     const caps=limits(sheet), counts=[0,0], active=sorted.filter(spell=>automatic(spell,sheet));
     for (const id of sheet.selectedSpells) {
-      const spell=byId.get(id);
+      const spell=sorted.find(entry=>entry.baseId===id&&matchClass(entry,currentClass(sheet)))||byId.get(id);
       if (!spell || automatic(spell,sheet) || availability(spell,sheet)) continue;
       const kind=Number(spell.rank>0);
       if(counts[kind]<caps[kind]) { counts[kind]++;active.push(spell); }
@@ -113,7 +114,7 @@
   const list=node('div',null,'spellbook-list');
   const foot=node('p',null,'spellbook-note');
   foot.append('Для базовых заклинаний приведены краткие памятки. Подробности см. в правилах кампании и ',Object.assign(node('a','SRD 5.1'),{href:'https://www.dndbeyond.com/srd',target:'_blank',rel:'noopener'}),'.');
-  dialog.append(header,filters,message,list,foot);
+  dialog.append(header,filters,message,node('p','Сл заклинания = 8 + мастерство + модификатор магической характеристики заклинателя. Кубики урона и лечения бросают отдельно.','spellbook-note'),list,foot);
   document.body.append(dialog);
   let editing=false;
   function draw(openCards=new Set(),keepScroll=false) {
@@ -133,7 +134,7 @@
       const title=node('summary',labelFor(spell,group.value));
       title.append(node('small',rankName(spell.rank)+(spell.custom?' · Таррус':'')));
       const body=node('div',null,'spell-entry-body');
-      body.append(node('p',spell.en+(spell.school?' · '+spell.school:'')));
+      body.append(node('p',(spell.baseId||spell.en)+(spell.school?' · '+spell.school:'')));
       const rule=matchClass(spell,group.value);
       if (rule?.[1]) body.append(node('p','Условие: '+rule[1]+'.'));
       if (!group.value) body.append(node('p',spell.classes.map(([name,note])=>name+(note?' ('+note+')':'')).join(', ')));
@@ -150,7 +151,7 @@
         const marker=node('small');
         title.append(marker);
         const ids=app.sheet.selectedSpells;
-        const picked=ids.includes(spell.en), active=usage.active.includes(spell);
+        const picked=ids.includes(spell.baseId||spell.en), active=usage.active.includes(spell);
         const kind=Number(spell.rank>0);
         const full=usage.counts[kind]>=usage.caps[kind];
         marker.textContent=active?'В листе':picked?'Сверх лимита':'';
@@ -161,8 +162,8 @@
           if (availability(spell,app.sheet)) return;
           const ids=app.sheet.selectedSpells;
           const current=selection(app.sheet);
-          if(!ids.includes(spell.en)&&current.counts[kind]>=current.caps[kind])return;
-          app.sheet.selectedSpells=ids.includes(spell.en)?ids.filter(id=>id!==spell.en):[...ids,spell.en];
+          if(!ids.includes(spell.baseId||spell.en)&&current.counts[kind]>=current.caps[kind])return;
+          app.sheet.selectedSpells=ids.includes(spell.baseId||spell.en)?ids.filter(id=>id!==(spell.baseId||spell.en)):[...ids,spell.baseId||spell.en];
           app.save();
           const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.spell));
           draw(opened,true);
@@ -224,7 +225,7 @@
         if (className || grants.length) {
           panel.append(launch(className?'Выбрать заклинания · '+className:'Посмотреть дарованные заклинания',true),
             node('p',counters(selection(sheet))+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
-          if (['Воин','Плут'].includes(sheet.className)) panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
+          if (sheet.className==='Воин') panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
           if(!known[sheet.className])panel.append(node('p','Лимит подготовленных заклинаний учитывает уровень и модификатор магической характеристики.'));
           if(sheet.className==='Паладин')panel.append(node('p','Искра Соларии требует подходящего боевого стиля.'));
         } else {
