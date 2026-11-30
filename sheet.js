@@ -51,7 +51,7 @@ app.renderSheet = root => {
  const slotKey=(rank)=>s.className+'|'+rank;
  const remaining=(rank,total)=>Math.max(0,total-Math.min(total,Math.max(0,Math.trunc(Number(s.spentSlots[slotKey(rank)])||0))));
  const portrait=/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait)?'<img class="portrait" src="'+esc(s.portrait)+'" alt="Портрет персонажа">':emblem(Number(s.portrait)||0);
- const gear='<div class="row"><label>Каталог<select id="gear">'+select(app.equipment.map(i=>[i.id,i.name+' · '+i.price+' сг · '+i.weight.toLocaleString('ru-RU')+' фн.']),0)+'</select></label><button data-action="add">Добавить из каталога</button></div><details><summary>Создать свой предмет / оружие</summary><div class="gm-notice"><strong>Сначала спросите мастера.</strong> Добавляйте свой предмет или оружие только после того, как мастер одобрит его свойства, вес и цену.</div><form id="new-item" class="stack">'+fields('<label>Название<input name="name" required></label>','<label>Тип<select name="kind">'+select(Object.entries(kinds),'item')+'</select></label>','<label>Урон<input name="damage" placeholder="1d8"></label>','<label>КБ<input name="ac" type="number" min="0"></label>','<label>Вес (фунты)<input name="weight" type="number" min="0" step="any"></label>','<label>Цена (сг)<input name="price" type="number" min="0" step="any"></label>','<label>Категория брони<select name="armor">'+select([['light','Лёгкая'],['medium','Средняя'],['heavy','Тяжёлая']],'light')+'</select></label>','<label>Требование Силы<input name="strength" type="number" min="0"></label>','<label>Тип боеприпасов<input name="ammo" placeholder="Стрелы или болты"></label>','<label>Свойства<input name="properties"></label>','<label>Описание<textarea name="description"></textarea></label>')+'<button>Добавить предмет</button></form></details><div id="items" class="stack"></div>';
+ const gear='<div class="row"><label>Каталог<select id="gear">'+select(app.equipment.map(i=>[i.id,i.name+' · '+i.price+' сг · '+i.weight.toLocaleString('ru-RU')+' фн.']),0)+'</select></label><button data-action="add">Добавить из каталога</button></div><details><summary>Создать свой предмет / оружие</summary><div class="gm-notice"><strong>Сначала спросите мастера.</strong> Добавляйте свой предмет или оружие только после того, как мастер одобрит его свойства, вес и цену.</div><form id="new-item" class="stack">'+fields('<label>Название<input name="name" required></label>','<label>Тип<select name="kind">'+select(Object.entries(kinds),'item')+'</select></label>','<label>Урон<input name="damage" placeholder="1d8"></label>','<label>Характеристика оружия<select name="attackAbility"><option value="">Автоматически</option><option value="strength">Сила</option><option value="dexterity">Ловкость</option><option value="finesse">Фехтовальное</option></select></label>','<label>КБ<input name="ac" type="number" min="0"></label>','<label>Вес (фунты)<input name="weight" type="number" min="0" step="any"></label>','<label>Цена (сг)<input name="price" type="number" min="0" step="any"></label>','<label>Категория брони<select name="armor">'+select([['light','Лёгкая'],['medium','Средняя'],['heavy','Тяжёлая']],'light')+'</select></label>','<label>Требование Силы<input name="strength" type="number" min="0"></label>','<label>Тип боеприпасов<input name="ammo" placeholder="Стрелы или болты"></label>','<label>Свойства<input name="properties"></label>','<label>Описание<textarea name="description"></textarea></label>')+'<button>Добавить предмет</button></form></details><div id="items" class="stack"></div>';
  root.innerHTML='<div class="wizard">'+heading('Кузница персонажа','Корона Тюремщика · Таррус')+'<div class="row wizard-tools"><label>Сохранённый персонаж<select id="slot">'+select(Array.from({length:5},(_,i)=>[i,'Слот '+(i+1)]),app.slot)+'</select></label><p id="save-state" class="muted" aria-live="polite"></p></div><nav class="wizard-tabs" aria-label="Шаги конструктора">'+steps.map((title,i)=>'<button type="button" data-step="'+i+'">'+(i?'<span class="step-prefix">'+i+'. </span>':'')+title+'</button>').join('')+'</nav><div class="wizard-workspace"><div class="sheet"><aside id="step-checklist" class="card" aria-live="polite"></aside><div id="level-toast" class="level-toast" role="status" hidden></div>'+
  field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Справа видна сводка, а на последнем шаге появится лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
  field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div><div id="ancestry"></div>',1)+
@@ -216,15 +216,24 @@ app.renderSheet = root => {
  }
  function weaponButtons(item,d){
   if(item.kind!=='weapon'||item.qty<=0||Number(item.wear)>=2)return '';
-  const mod=d.modifiers[item.ammo?1:0],wear=Number(item.wear)===1?1:0;
+  const mod=d.modifiers[weaponAbility(item,d)],wear=Number(item.wear)===1?1:0;
   return '<div class="row">'+roll('Атака','1d20',item.name,mod+(hasWeapon(item)?d.proficiency:0)-wear,'attack')+(item.damage?roll('Урон',item.damage,item.name,mod-wear):'')+'</div>';
+ }
+ function weaponAbility(item,d){
+  const name=String(item.name||'').toLowerCase().replaceAll('ё','е').trim();
+  const traits=[item.properties,item.description].filter(Boolean).join(' ');
+  if(item.attackAbility==='strength')return 0;
+  if(item.attackAbility==='dexterity')return 1;
+  const finesse=item.attackAbility==='finesse'||/^(?:кинжал|нож|короткий меч|рапира|шпага|скамитар|скимитар|кнут)(?:$|[\s(\/–—])/i.test(name)||/фехтовальн|\bfinesse\b/i.test(traits);
+  if(finesse)return d.modifiers[1]>=d.modifiers[0]?1:0;
+  return item.ammo||/(?:^|\s)(?:лук|арбалет|праща|дротик)(?:$|[\s(\/–—])/i.test(name)?1:0;
  }
  function itemStats(item,d){
   if(Number(item.wear)===2)return 'Сломано · бонусы и атаки недоступны';
   const wear=Number(item.wear)===1?1:0;
   if(item.kind==='weapon'){
-   const mod=d.modifiers[item.ammo?1:0];
-   return 'Атака '+bonus(mod+(hasWeapon(item)?d.proficiency:0)-wear)+(item.damage?' · Урон '+item.damage+bonus(mod-wear):'');
+   const mod=d.modifiers[weaponAbility(item,d)];
+   return 'Атака ('+(weaponAbility(item,d)?'Ловкость':'Сила')+') '+bonus(mod+(hasWeapon(item)?d.proficiency:0)-wear)+(item.damage?' · Урон '+item.damage+bonus(mod-wear):'');
   }
   if(item.kind==='shield')return 'Бонус КД '+bonus((Number(item.ac)||0)-wear);
   if(item.kind==='armor'){
@@ -237,7 +246,7 @@ app.renderSheet = root => {
   root.querySelector('#items').innerHTML=s.inventory.map((i,n)=>{
    const action=(key,title)=>'<button data-action="'+key+'" data-item="'+n+'">'+title+'</button>';
    const weapon=i.kind==='weapon'&&i.wear!==2;
-   const d=app.calculate(s), ranged=Boolean(i.ammo), mod=d.modifiers[ranged?1:0];
+   const d=app.calculate(s), ranged=Boolean(i.ammo), mod=d.modifiers[weaponAbility(i,d)];
    return '<article class="card'+(i.wear===2?' broken-gear':'')+'"><div class="row"><strong class="gear-name">'+esc(i.name)+'</strong><small>'+esc(kinds[i.kind]||'Предмет')+'</small>'+action('subtract','−1')+'<output>'+esc(i.qty)+'</output>'+action('plus','+1')+action('remove','Убрать')+'</div><p>'+esc(i.description)+' '+esc(i.properties)+'</p><p>'+esc(itemStats(i,d))+'</p>'+fields(label('Вес единицы (фунты)','<input type="number" min="0" step="any" data-weight="'+n+'" value="'+esc(i.weight)+'">'),['armor','shield'].includes(i.kind)?check('Надето','data-worn="'+n+'"',i.worn):'',weapon?'':'')+(weapon?'<div class="row">'+roll('Атака','1d20',i.name,mod+(hasWeapon(i)?d.proficiency:0)-(i.wear===1?1:0),'attack')+(i.damage?roll('Урон '+i.damage,i.damage,i.name,mod-(i.wear===1?1:0)):'')+'</div>':'')+(ranged?'<div class="row"><span>'+esc(i.ammo)+' · '+(Number(i.rounds)||0)+'</span>'+action('fire','−1 выстрел')+action('recover','+1 подобрать')+action('refill','Пополнить колчан')+'</div>':'')+'</article>';
   }).join('');
  }
