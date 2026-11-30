@@ -12,11 +12,24 @@
   const currentClass = sheet => classes[sheet.className] || (
     sheet.arcaneSubclass && ['Воин','Плут'].includes(sheet.className) ? 'Волшебник' : ''
   );
+  function automatic(spell,sheet) {
+    const grant=spell.grant;
+    if(!grant||sheet.level<grant.level)return false;
+    if(grant.number<=12)return sheet.className==='Клирик Света'&&spell.classes.some(([name,domain])=>name==='Жрец'&&(domain||grant.condition.split(' (')[0])===sheet.archetype);
+    if(grant.number<=14)return /^Меченые Пеплом/.test(app.races[sheet.race]?.name||'')&&
+      ((Boolean(currentClass(sheet))&&(!['Воин','Плут'].includes(sheet.className)||sheet.level>=3))||sheet.className==='Алхимик')&&
+      (grant.number===13||app.spellSlots(sheet).slice(1).some(Boolean));
+    if(grant.number<=16)return /^Старая Вера/.test(sheet.faith||'')&&
+      (['Друид Старой Веры','Следопыт'].includes(sheet.className)||/травник|лесовик/i.test(sheet.background));
+    return sheet.roadScribe&&(['Бард','Маг-отступник'].includes(sheet.className)||
+      sheet.className==='Плут'&&sheet.arcaneSubclass&&sheet.level>=3);
+  }
   function availability(spell, sheet) {
+    if(automatic(spell,sheet))return '';
     const name=currentClass(sheet), rule=matchClass(spell,name);
     if (!rule) return 'В книге нет этого заклинания для выбранного класса.';
     if (['Воин','Плут'].includes(sheet.className) && sheet.level<3) return 'Доступно с 3-го уровня и нужным архетипом.';
-    if (rule[1].startsWith('Домен ') && sheet.archetype!==rule[1]) return 'Требуется '+rule[1]+'.';
+    if (rule[1].startsWith('Домен ') && !rule[1].split(' и ').includes(sheet.archetype)) return 'Требуется '+rule[1]+'.';
     if (rule[1]==='через боевой стиль' && sheet.level<2) return 'Требуется подходящий боевой стиль, доступный со 2-го уровня.';
     const ranks=app.spellSlots(sheet);
     const maxRank=ranks.reduce((max,count,i)=>count ? i+1 : max,0);
@@ -47,10 +60,10 @@
     return [cantrips,spells];
   }
   function selection(sheet) {
-    const caps=limits(sheet), counts=[0,0], active=[];
+    const caps=limits(sheet), counts=[0,0], active=sorted.filter(spell=>automatic(spell,sheet));
     for (const id of sheet.selectedSpells) {
       const spell=byId.get(id);
-      if (!spell || availability(spell,sheet)) continue;
+      if (!spell || automatic(spell,sheet) || availability(spell,sheet)) continue;
       const kind=Number(spell.rank>0);
       if(counts[kind]<caps[kind]) { counts[kind]++;active.push(spell); }
     }
@@ -88,7 +101,7 @@
   const group=node('select');
   group.append(new Option('Все классы',''),...names.map(name=>new Option(name,name)));
   const rank=node('select');
-  rank.append(new Option('Все круги',''),...Array.from({length:4},(_,i)=>new Option(rankName(i),i)));
+  rank.append(new Option('Все круги',''),...Array.from({length:6},(_,i)=>new Option(rankName(i),i)));
   filterControl('Поиск заклинания',search);
   filterControl('Класс',group);
   filterControl('Круг',rank);
@@ -107,7 +120,7 @@
     const scroll=list.scrollTop;
     const usage=editing?selection(app.sheet):null;
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
-    const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value))&&
+    const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value)||(editing&&automatic(spell,app.sheet)))&&
       (rank.value===''||spell.rank===+rank.value)&&
       (!source.value||spell.custom===(source.value==='custom'))&&
       [spell.name,spell.en,...spell.classes.map(c=>c[2]||'')].join(' ').toLowerCase().replaceAll('ё','е').includes(query));
@@ -129,7 +142,9 @@
         p.append(node('strong',label+' '),value);
         body.append(p);
       }
-      if (editing) {
+      if (spell.grant) body.append(node('p','Автоматически: '+spell.grant.condition+' · '+spell.grant.detail+'.'));
+      if (editing && automatic(spell,app.sheet)) title.append(node('small','Даровано · вне лимита'));
+      if (editing && !automatic(spell,app.sheet)) {
         const button=node('button');
         button.type='button';
         const marker=node('small');
@@ -190,12 +205,24 @@
       const sheet=app.sheet;
       if (!Array.isArray(sheet.selectedSpells)) sheet.selectedSpells=[];
       const className=currentClass(sheet);
-      const signature=JSON.stringify([sheet.className,sheet.level,sheet.arcaneSubclass,sheet.archetype,limits(sheet),sheet.selectedSpells]);
+      const signature=JSON.stringify([sheet.className,sheet.level,sheet.arcaneSubclass,sheet.archetype,sheet.race,sheet.faith,sheet.background,sheet.roadScribe,limits(sheet),sheet.selectedSpells]);
       if(panel.dataset.signature!==signature) {
         panel.dataset.signature=signature;
         panel.replaceChildren(node('h3','Заклинания'));
-        if (className) {
-          panel.append(launch('Выбрать заклинания · '+className,true),
+        const eligibleScribe=['Бард','Маг-отступник'].includes(sheet.className)||sheet.className==='Плут'&&sheet.arcaneSubclass;
+        if(eligibleScribe) {
+          const affiliation=node('label','Дорожный писец или член Вольной Ганзы (подтверждено мастером)','check');
+          const input=node('input');
+          input.type='checkbox';
+          input.checked=sheet.roadScribe;
+          input.onchange=()=>{sheet.roadScribe=input.checked;app.save();sync()};
+          affiliation.prepend(input);
+          panel.append(affiliation);
+        }
+        const grants=selected().filter(spell=>automatic(spell,sheet));
+        if(grants.length)panel.append(node('p','Даровано сверх лимита: '+grants.map(spell=>spell.name).join(', ')));
+        if (className || grants.length) {
+          panel.append(launch(className?'Выбрать заклинания · '+className:'Посмотреть дарованные заклинания',true),
             node('p',counters(selection(sheet))+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
           if (['Воин','Плут'].includes(sheet.className)) panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
           if(!known[sheet.className])panel.append(node('p','Лимит подготовленных заклинаний учитывает уровень и модификатор магической характеристики.'));
@@ -219,7 +246,7 @@
           block.dataset.signature=signature;
           block.replaceChildren(node('h3','Заклинания персонажа'),...spells.map(spell=>{
             const row=node('details');
-            row.append(node('summary',labelFor(spell,className)+' · '+rankName(spell.rank)));
+            row.append(node('summary',labelFor(spell,className)+' · '+rankName(spell.rank)+(automatic(spell,sheet)?' · даровано':'')));
             for (const [key,value] of spell.props) row.append(node('p',key+' · '+value));
             return row;
           }));

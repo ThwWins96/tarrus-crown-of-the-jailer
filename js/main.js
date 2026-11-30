@@ -1,6 +1,6 @@
 (() => {
 const app=TarrusApp, main=document.querySelector('#main'), nav=document.querySelector('#nav');
-const pages={world:'Хроники и космология',atlas:'Атлас',races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила'};
+const pages={world:'Хроники и космология',atlas:'Атлас',races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const passages=[...app.atlas,...app.races,...app.religions];
 const religions = () => app.religions.map(p=>card(p)).join('');
@@ -264,7 +264,7 @@ function route(){
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('');
  if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');
- ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,sheet:()=>app.renderSheet(main)})[page]();
+ ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
  const catalogResults=main.querySelector('#catalog');
  const mechanicsResults=main.querySelector('.mechanics-grid');
  if(catalogResults)referenceLayout(catalogResults,main.querySelector('.fields'),main.querySelector('#matches'));
