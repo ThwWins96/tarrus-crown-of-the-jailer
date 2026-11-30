@@ -195,12 +195,12 @@
   }
 
   function sync() {
-    const classPanel=main.querySelector('[data-wizard-panel="3"]');
-    if (classPanel) {
-      let panel=classPanel.querySelector('.spellbook-picker');
+    const statsPanel=main.querySelector('[data-wizard-panel="4"]');
+    if (statsPanel) {
+      let panel=statsPanel.querySelector('.spellbook-picker');
       if (!panel) {
         panel=node('section',null,'folio spellbook-picker');
-        classPanel.querySelector('#spell-slots').after(panel);
+        statsPanel.append(panel);
       }
       const sheet=app.sheet;
       if (!Array.isArray(sheet.selectedSpells)) sheet.selectedSpells=[];
