@@ -3,7 +3,7 @@
 .spellbook::backdrop{background:#101424b8}
 .spellbook header{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .spellbook h2{margin:.1rem 0;color:inherit}
-.spellbook-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.45rem}
+.spellbook-filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:.45rem}
 .spellbook :is(input,select,button){background:#172339;color:#fff0cf;border:1px solid #a6804e;max-width:100%}
 .spellbook button[aria-pressed=true]{background:#285244}
 .spellbook button:disabled{opacity:.65;cursor:default}
@@ -17,4 +17,4 @@
 .spellbook-selected details{margin:.4rem 0}
 .spellbook-selected summary{color:#573c26}
 .spellbook-reference{margin:.65rem 0}
-@media(max-width:550px){.spellbook-filters{grid-template-columns:1fr 1fr}.spellbook-filters label:first-child{grid-column:1/-1}}
+@media(max-width:680px){.spellbook-filters{grid-template-columns:1fr 1fr}.spellbook-filters label:first-child{grid-column:1/-1}}
