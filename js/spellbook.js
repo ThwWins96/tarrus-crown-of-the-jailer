@@ -24,7 +24,42 @@
     return '';
   }
   const labelFor=(spell,group)=>matchClass(spell,group)?.[2]||spell.name;
-  const selected = () => sorted.filter(spell=>app.sheet.selectedSpells.includes(spell.en)&&!availability(spell,app.sheet));
+  const byId=new Map(sorted.map(spell=>[spell.en,spell]));
+  const known={
+    Бард:[4,5,6,7,8,9,10,11,12,14,15,15,16,18,19],
+    Чародей:[2,3,4,5,6,7,8,9,10,11,12,12,13,13,14],
+    Колдун:[2,3,4,5,6,7,8,9,10,10,11,11,12,12,13],
+    Следопыт:[0,2,3,3,4,4,5,5,6,6,7,7,8,8,9],
+    Воин:[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10],
+    Плут:[0,0,3,4,4,4,5,6,6,7,8,8,9,10,10]
+  };
+  function limits(sheet) {
+    const name=sheet.className, level=sheet.level, caster=currentClass(sheet);
+    if (!caster || (['Воин','Плут'].includes(name)&&level<3)) return [0,0];
+    const stat=['Маг-отступник','Воин','Плут'].includes(name)?3:['Клирик Света','Друид Старой Веры','Следопыт'].includes(name)?4:5;
+    const mod=app.calculate(sheet).modifiers[stat];
+    const ranks=app.spellSlots(sheet);
+    const prepared=name==='Паладин'?Math.floor(level/2):level;
+    const spells=ranks.some(Boolean)?known[name]?.[level-1]??Math.max(1,prepared+mod):0;
+    const cantrips=name==='Следопыт'?0:name==='Паладин'?Number(level>=2):
+      (['Чародей','Клирик Света','Маг-отступник'].includes(name)?3:2)+Number(name==='Чародей'||name==='Плут')+
+      Number(level>=4&&!['Воин','Плут'].includes(name))+Number(level>=10);
+    return [cantrips,spells];
+  }
+  function selection(sheet) {
+    const caps=limits(sheet), counts=[0,0], active=[];
+    for (const id of sheet.selectedSpells) {
+      const spell=byId.get(id);
+      if (!spell || availability(spell,sheet)) continue;
+      const kind=Number(spell.rank>0);
+      if(counts[kind]<caps[kind]) { counts[kind]++;active.push(spell); }
+    }
+    return {caps,counts,active};
+  }
+  const selected=()=>selection(app.sheet).active;
+  function counters({caps,counts}) {
+    return 'Заговоры: '+counts[0]+' / '+caps[0]+' · Заклинания: '+counts[1]+' / '+caps[1];
+  }
   const main = document.querySelector('#main');
   const node=(tag,text,cls)=>{
     const el=document.createElement(tag);
@@ -68,15 +103,20 @@
   dialog.append(header,filters,message,list,foot);
   document.body.append(dialog);
   let editing=false;
-  function draw() {
+  function draw(openCards=new Set(),keepScroll=false) {
+    const scroll=list.scrollTop;
+    const usage=editing?selection(app.sheet):null;
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
     const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value))&&
       (rank.value===''||spell.rank===+rank.value)&&
       (!source.value||spell.custom===(source.value==='custom'))&&
       [spell.name,spell.en,...spell.classes.map(c=>c[2]||'')].join(' ').toLowerCase().replaceAll('ё','е').includes(query));
     message.textContent=spells.length?'Найдено: '+spells.length:'Заклинания с такими фильтрами не найдены.';
+    if(usage) message.textContent+=' · '+counters(usage);
     list.replaceChildren(...spells.map(spell=>{
       const card=node('details',null,'spell-entry');
+      card.dataset.spell=spell.en;
+      card.open=openCards.has(spell.en);
       const title=node('summary',labelFor(spell,group.value));
       title.append(node('small',rankName(spell.rank)+(spell.custom?' · Таррус':'')));
       const body=node('div',null,'spell-entry-body');
@@ -94,19 +134,24 @@
         button.type='button';
         const marker=node('small');
         title.append(marker);
-        const update=()=>{
-          const active=app.sheet.selectedSpells.includes(spell.en);
-          marker.textContent=active?'В листе':'';
-          button.textContent=active?'Убрать из листа':'Добавить в лист';
-          button.setAttribute('aria-pressed',String(active));
-        };
-        update();
+        const ids=app.sheet.selectedSpells;
+        const picked=ids.includes(spell.en), active=usage.active.includes(spell);
+        const kind=Number(spell.rank>0);
+        const full=usage.counts[kind]>=usage.caps[kind];
+        marker.textContent=active?'В листе':picked?'Сверх лимита':'';
+        button.textContent=picked?'Убрать из листа':full?'Лимит достигнут':'Добавить в лист';
+        button.disabled=!picked&&full;
+        button.setAttribute('aria-pressed',String(picked));
         button.onclick=()=>{
           if (availability(spell,app.sheet)) return;
           const ids=app.sheet.selectedSpells;
+          const current=selection(app.sheet);
+          if(!ids.includes(spell.en)&&current.counts[kind]>=current.caps[kind])return;
           app.sheet.selectedSpells=ids.includes(spell.en)?ids.filter(id=>id!==spell.en):[...ids,spell.en];
           app.save();
-          update();
+          const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.spell));
+          draw(opened,true);
+          [...list.querySelectorAll('details')].find(card=>card.dataset.spell===spell.en)?.querySelector('summary').focus({preventScroll:true});
           sync();
         };
         body.append(button);
@@ -114,10 +159,10 @@
       card.append(title,body);
       return card;
     }));
-    list.scrollTop=0;
+    list.scrollTop=keepScroll?scroll:0;
   }
-  search.oninput=draw;
-  group.onchange=rank.onchange=source.onchange=draw;
+  search.oninput=()=>draw();
+  group.onchange=rank.onchange=source.onchange=()=>draw();
   function open(forCharacter) {
     editing=forCharacter;
     search.value=rank.value=source.value='';
@@ -145,14 +190,15 @@
       const sheet=app.sheet;
       if (!Array.isArray(sheet.selectedSpells)) sheet.selectedSpells=[];
       const className=currentClass(sheet);
-      const signature=JSON.stringify([sheet.className,sheet.level,sheet.arcaneSubclass,sheet.archetype,sheet.selectedSpells]);
+      const signature=JSON.stringify([sheet.className,sheet.level,sheet.arcaneSubclass,sheet.archetype,limits(sheet),sheet.selectedSpells]);
       if(panel.dataset.signature!==signature) {
         panel.dataset.signature=signature;
         panel.replaceChildren(node('h3','Заклинания'));
         if (className) {
           panel.append(launch('Выбрать заклинания · '+className,true),
-            node('p','В листе: '+selected().length+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
+            node('p',counters(selection(sheet))+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
           if (['Воин','Плут'].includes(sheet.className)) panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
+          if(!known[sheet.className])panel.append(node('p','Лимит подготовленных заклинаний учитывает уровень и модификатор магической характеристики.'));
           if(sheet.className==='Паладин')panel.append(node('p','Искра Соларии требует подходящего боевого стиля.'));
         } else {
           panel.append(node('p','В приложенной книге нет списка для текущего класса или архетипа.'),
