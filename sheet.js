@@ -61,7 +61,7 @@ app.renderSheet = root => {
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
  field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>'<div class="folio wallet-amount"><strong>'+name+'</strong><output data-wallet="'+i+'">'+s.coins[i]+'</output></div>'))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
  field('Вера и секрет','<div id="faith-cards"></div>'+fields(input('motivation','Мировоззрение / мотивация'),input('goal','Личная цель'))+'<p id="faith-note" class="muted"></p><details><summary>Личный секрет</summary>'+area('secret','Что скрывает персонаж')+'<button data-action="secret" type="button">Случайный секрет</button></details>',7)+
- field('Повышение уровня','<div id="level-progress"></div>',8)+
+ field('Уровень персонажа','<div id="level-progress"></div>',8)+
  field('Личность и портрет',fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map(([name],i)=>[i,name]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div>',8)+
  '<section data-wizard-panel="8" id="wizard-parchment" class="wizard-parchment"></section>'+
  '<footer class="wizard-controls row"><button type="button" id="wizard-back">Назад</button><span id="wizard-progress" aria-live="polite"></span><button type="button" id="wizard-next" class="wizard-primary">Далее</button></footer>'+
@@ -120,7 +120,7 @@ app.renderSheet = root => {
   const options=[[-1,'Выбрать характеристику'],...statChoices];
   const allocations=improvements().map(level=>'<section class="folio"><strong>Характеристики · '+level+'-й уровень</strong><p>Распределите два бонуса +1. Можно выбрать одну характеристику дважды. Предел — 20.</p>'+fields(...[0,1].map(i=>label('Бонус '+(i+1),'<select data-advancement="'+level+'" data-choice="'+i+'">'+select(options,s.levelChoices[level]?.[i]??-1)+'</select>')) )+'</section>').join('');
   const history=reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>({level,gain:[features(level),newSlots(level)?'Новые ячейки заклинаний':''].filter(Boolean).join(' · ')}));
-  root.querySelector('#level-progress').innerHTML='<div class="row"><strong>Уровень '+s.level+' / 15</strong><button type="button" data-action="level-up" class="wizard-primary" '+(s.level>=15?'disabled':'')+'>Повысить уровень</button></div>'+
+  root.querySelector('#level-progress').innerHTML='<div class="row"><strong>Уровень '+s.level+' / 15</strong><button type="button" data-action="level-up" class="wizard-primary" '+(s.level>=15?'disabled':'')+'>Повысить уровень</button><button type="button" data-action="level-down" '+(s.level<=1?'disabled':'')+'>Понизить уровень</button></div>'+
    (pendingSubclass?'<p>Требуется выбрать архетип. <button type="button" data-step="3">К классу и магии</button></p>':'')+
    allocations+
    (history.length?'<details><summary>Новые умения и заклинания</summary><ul>'+history.map(x=>'<li>'+x.level+'-й уровень · '+esc(x.gain)+' '+'<button type="button" data-dismiss-level="'+x.level+'">Учтено</button>'+'</li>').join('')+'</ul></details>':'')+
@@ -460,6 +460,23 @@ app.renderSheet = root => {
   case 'fire':i.rounds=Math.max(0,(i.rounds||0)-1);break;
   case 'recover':i.rounds=(i.rounds||0)+1;break;
   case 'refill':i.rounds=Math.max(i.rounds||0,20);break;
+  case 'level-down':{
+   if(s.level<=1)return;
+   const before=app.calculate(s), oldDice=diceLeft();
+   s.level--;
+   s.hitDice=Math.min(maxDice(),Math.max(0,oldDice-1));
+   const after=app.calculate(s);
+   if(typeof s.hp==='number'&&s.hp>0)s.hp=Math.min(after.hp,Math.max(1,s.hp+after.hp-before.hp));
+   const ranks=slotCounts();
+   s.spentSlots=Object.fromEntries(ranks.flatMap((total,index)=>{
+    const key=slotKey(index+1), spent=Math.min(total,Math.max(0,Math.trunc(Number(s.spentSlots[key])||0)));
+    return spent?[[key,spent]]:[];
+   }));
+   refresh();save();
+   notify('Уровень понижен до '+s.level+' · Хиты, кости хитов и ячейки пересчитаны');
+   root.querySelector('[data-action="level-down"]:not([disabled]), [data-action="level-up"]')?.focus();
+   return;
+  }
   case 'level-up':{
    if(s.level>=15)return;
    const before=app.calculate(s), oldSlots=slotCounts(), oldDice=diceLeft();
