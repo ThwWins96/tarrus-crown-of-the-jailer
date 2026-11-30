@@ -1,0 +1,20 @@
+.spellbook{width:min(54rem,calc(100vw - 1rem));max-height:90dvh;padding:clamp(.75rem,3vw,1.5rem);color:#2d211a;background:#f3e6c9;border:4px double #9c7141;border-radius:.6rem}
+.spellbook[open]{display:flex;flex-direction:column;gap:.55rem}
+.spellbook::backdrop{background:#101424b8}
+.spellbook header{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.spellbook h2{margin:.1rem 0;color:inherit}
+.spellbook-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.45rem}
+.spellbook :is(input,select,button){background:#172339;color:#fff0cf;border:1px solid #a6804e;max-width:100%}
+.spellbook button[aria-pressed=true]{background:#285244}
+.spellbook button:disabled{opacity:.65;cursor:default}
+.spellbook-list{overflow:auto;min-height:0}
+.spell-entry{border-bottom:1px solid #bd9a62}
+.spell-entry summary{padding:.55rem;color:#472e20;font-weight:700}
+.spell-entry summary small{display:inline-block;margin-left:.65rem;color:#6b492e;font-weight:400}
+.spell-entry-body{padding:0 .6rem .7rem}
+.spell-entry-body p,.spellbook-note{margin:.35rem 0}
+.spellbook a{color:#604320}
+.spellbook-selected details{margin:.4rem 0}
+.spellbook-selected summary{color:#573c26}
+.spellbook-reference{margin:.65rem 0}
+@media(max-width:550px){.spellbook-filters{grid-template-columns:1fr 1fr}.spellbook-filters label:first-child{grid-column:1/-1}}

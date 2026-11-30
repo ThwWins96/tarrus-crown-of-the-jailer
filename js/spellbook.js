@@ -1,0 +1,188 @@
+(() => {
+  const app = TarrusApp;
+  const classes = {
+    Бард:'Бард', 'Маг-отступник':'Волшебник', 'Друид Старой Веры':'Друид',
+    'Клирик Света':'Жрец', Колдун:'Колдун', Паладин:'Паладин',
+    Следопыт:'Следопыт', Чародей:'Чародей'
+  };
+  const names = Object.values(classes).sort((a,b)=>a.localeCompare(b,'ru'));
+  const sorted = [...app.spellCatalog].sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'ru'));
+  const rankName = rank => rank ? rank+'-й круг' : 'Заговор';
+  const matchClass = (spell,name) => spell.classes.find(entry=>entry[0]===name);
+  const currentClass = sheet => classes[sheet.className] || (
+    sheet.arcaneSubclass && ['Воин','Плут'].includes(sheet.className) ? 'Волшебник' : ''
+  );
+  function availability(spell, sheet) {
+    const name=currentClass(sheet), rule=matchClass(spell,name);
+    if (!rule) return 'В книге нет этого заклинания для выбранного класса.';
+    if (['Воин','Плут'].includes(sheet.className) && sheet.level<3) return 'Доступно с 3-го уровня и нужным архетипом.';
+    if (rule[1].startsWith('Домен ') && sheet.archetype!==rule[1]) return 'Требуется '+rule[1]+'.';
+    if (rule[1]==='через боевой стиль' && sheet.level<2) return 'Требуется подходящий боевой стиль, доступный со 2-го уровня.';
+    const ranks=app.spellSlots(sheet);
+    const maxRank=ranks.reduce((max,count,i)=>count ? i+1 : max,0);
+    if(spell.rank>maxRank) return 'На текущем уровне этот круг недоступен.';
+    return '';
+  }
+  const labelFor=(spell,group)=>matchClass(spell,group)?.[2]||spell.name;
+  const selected = () => sorted.filter(spell=>app.sheet.selectedSpells.includes(spell.en)&&!availability(spell,app.sheet));
+  const main = document.querySelector('#main');
+  const node=(tag,text,cls)=>{
+    const el=document.createElement(tag);
+    if (text) el.textContent=text;
+    if (cls) el.className=cls;
+    return el;
+  };
+  const dialog=node('dialog',null,'spellbook');
+  dialog.setAttribute('aria-labelledby','spellbook-title');
+  const header=node('header');
+  const heading=node('h2','Книга заклинаний');
+  heading.id='spellbook-title';
+  const close=node('button','Закрыть');
+  close.type='button';
+  close.onclick=()=>dialog.close();
+  header.append(heading,close);
+  const filters=node('div',null,'spellbook-filters');
+  function filterControl(text,control) {
+    const label=node('label',text);
+    label.append(control);
+    filters.append(label);
+  }
+  const search=node('input');
+  search.type='search';
+  search.placeholder='Например, Пепельный шёпот';
+  const group=node('select');
+  group.append(new Option('Все классы',''),...names.map(name=>new Option(name,name)));
+  const rank=node('select');
+  rank.append(new Option('Все круги',''),...Array.from({length:4},(_,i)=>new Option(rankName(i),i)));
+  filterControl('Поиск заклинания',search);
+  filterControl('Класс',group);
+  filterControl('Круг',rank);
+  const message=node('p',null,'spellbook-note');
+  const list=node('div',null,'spellbook-list');
+  const foot=node('p',null,'spellbook-note');
+  foot.append('Для базовых заклинаний приведены краткие памятки. Подробности см. в правилах кампании и ',Object.assign(node('a','SRD 5.1'),{href:'https://www.dndbeyond.com/srd',target:'_blank',rel:'noopener'}),'.');
+  dialog.append(header,filters,message,list,foot);
+  document.body.append(dialog);
+  let editing=false;
+  function draw() {
+    const query=search.value.trim().toLowerCase().replaceAll('ё','е');
+    const spells=sorted.filter(spell=>(!group.value||matchClass(spell,group.value))&&
+      (rank.value===''||spell.rank===+rank.value)&&
+      [spell.name,spell.en,...spell.classes.map(c=>c[2]||'')].join(' ').toLowerCase().replaceAll('ё','е').includes(query));
+    message.textContent=spells.length?'Найдено: '+spells.length:'Заклинания с такими фильтрами не найдены.';
+    list.replaceChildren(...spells.map(spell=>{
+      const card=node('details',null,'spell-entry');
+      const title=node('summary',labelFor(spell,group.value));
+      title.append(node('small',rankName(spell.rank)+(spell.custom?' · Таррус':'')));
+      const body=node('div',null,'spell-entry-body');
+      body.append(node('p',spell.en+(spell.school?' · '+spell.school:'')));
+      const rule=matchClass(spell,group.value);
+      if (rule?.[1]) body.append(node('p','Условие: '+rule[1]+'.'));
+      if (!group.value) body.append(node('p',spell.classes.map(([name,note])=>name+(note?' ('+note+')':'')).join(', ')));
+      for(const [label,value] of spell.props) {
+        const p=node('p');
+        p.append(node('strong',label+' '),value);
+        body.append(p);
+      }
+      if (editing) {
+        const reason=availability(spell,app.sheet);
+        const button=node('button');
+        button.type='button';
+        button.disabled=Boolean(reason);
+        const marker=node('small');
+        title.append(marker);
+        const update=()=>{
+          const active=app.sheet.selectedSpells.includes(spell.en);
+          marker.textContent=active&&!reason?'В листе':reason?'Недоступно':'';
+          button.textContent=active?'Убрать из листа':'Добавить в лист';
+          button.setAttribute('aria-pressed',String(active));
+        };
+        update();
+        button.onclick=()=>{
+          if (availability(spell,app.sheet)) return;
+          const ids=app.sheet.selectedSpells;
+          app.sheet.selectedSpells=ids.includes(spell.en)?ids.filter(id=>id!==spell.en):[...ids,spell.en];
+          app.save();
+          update();
+          sync();
+        };
+        body.append(button);
+        if(reason)body.append(node('p',reason,'spellbook-note'));
+      }
+      card.append(title,body);
+      return card;
+    }));
+    list.scrollTop=0;
+  }
+  search.oninput=draw;
+  group.onchange=rank.onchange=draw;
+  function open(forCharacter) {
+    editing=forCharacter;
+    search.value=rank.value='';
+    group.value=editing?currentClass(app.sheet):'';
+    group.disabled=editing;
+    draw();
+    dialog.showModal();
+    search.focus();
+  }
+  function launch(label,edit) {
+    const button=node('button',label);
+    button.type='button';
+    button.onclick=()=>open(edit);
+    return button;
+  }
+
+  function sync() {
+    const classPanel=main.querySelector('[data-wizard-panel="3"]');
+    if (classPanel) {
+      let panel=classPanel.querySelector('.spellbook-picker');
+      if (!panel) {
+        panel=node('section',null,'folio spellbook-picker');
+        classPanel.querySelector('#spell-slots').after(panel);
+      }
+      const sheet=app.sheet;
+      if (!Array.isArray(sheet.selectedSpells)) sheet.selectedSpells=[];
+      const className=currentClass(sheet);
+      const signature=JSON.stringify([sheet.className,sheet.level,sheet.arcaneSubclass,sheet.archetype,sheet.selectedSpells]);
+      if(panel.dataset.signature!==signature) {
+        panel.dataset.signature=signature;
+        panel.replaceChildren(node('h3','Заклинания'));
+        if (className) {
+          panel.append(launch('Выбрать заклинания · '+className,true),
+            node('p','В листе: '+selected().length+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
+          if (['Воин','Плут'].includes(sheet.className)) panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
+          if(sheet.className==='Паладин')panel.append(node('p','Искра Соларии требует подходящего боевого стиля.'));
+        } else {
+          panel.append(node('p','В приложенной книге нет списка для текущего класса или архетипа.'),
+            launch('Открыть общий справочник',false));
+        }
+      }
+      const folio=main.querySelector('#wizard-parchment');
+      const column=folio?.querySelector('.sheet-columns > :last-child');
+      if (column) {
+        const spells=selected();
+        let block=column.querySelector('.spellbook-selected');
+        if(!spells.length) block?.remove();
+        else if (!block || block.dataset.signature!==signature) {
+          if(!block) {
+            block=node('section',null,'folio spellbook-selected');
+            column.append(block);
+          }
+          block.dataset.signature=signature;
+          block.replaceChildren(node('h3','Заклинания персонажа'),...spells.map(spell=>{
+            const row=node('details');
+            row.append(node('summary',labelFor(spell,className)+' · '+rankName(spell.rank)));
+            for (const [key,value] of spell.props) row.append(node('p',key+' · '+value));
+            return row;
+          }));
+        }
+      }
+    } else if (document.body.dataset.page==='rules' && !main.querySelector('.spellbook-reference')) {
+      const panel=node('div',null,'spellbook-reference');
+      panel.append(launch('Открыть книгу заклинаний',false));
+      main.querySelector('h1')?.after(panel);
+    }
+  }
+  new MutationObserver(sync).observe(main,{childList:true,subtree:true});
+  sync();
+})();

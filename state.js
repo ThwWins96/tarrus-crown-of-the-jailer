@@ -1,6 +1,6 @@
 (() => {
 const app = TarrusApp, key = 'tarrus.characters.v1';
-const blank = () => ({step:0,injury:'',injuries:[],levelChoices:{},levelNotes:{},secretHidden:false,languageSlots:[],archetype:'',raceSkill:'',raceTool:'',featAttribute:-1,featSkill:'',literacy:'',lawPlace:'Королевство Остмарк',estateCredit:0,kitApplied:false,estate:'',faith:'',secret:'',goal:'',feat:'',language:'',name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'point',scores:[8,8,8,8,8,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0],notes:'',abilities:'',slots:'',training:''});
+const blank = () => ({step:0,injury:'',injuries:[],levelChoices:{},levelNotes:{},secretHidden:false,languageSlots:[],archetype:'',raceSkill:'',raceTool:'',featAttribute:-1,featSkill:'',literacy:'',lawPlace:'Королевство Остмарк',estateCredit:0,kitApplied:false,estate:'',faith:'',secret:'',goal:'',feat:'',language:'',name:'',gender:'',age:'',race:0,background:'',motivation:'',portrait:'0',className:'Воин',arcaneSubclass:false,selectedSpells:[],spentSlots:{},level:1,hitDie:'',hp:'',temp:0,hitDice:'',deadOk:0,deadFail:0,exhaustion:0,mode:'point',scores:[8,8,8,8,8,8],variant:false,plus:0,minor:1,skills:{},saves:{},conditions:{},inventory:[],coins:[0,0,0],notes:'',abilities:'',slots:'',training:''});
 app.selectEstate = (sheet,id) => {
   const estate=app.estates.find(entry=>entry.id===id);
   if(!estate||sheet.estate===id&&sheet.estateCredit===estate.silver)return;
@@ -36,6 +36,7 @@ app.normalize = value => {
   const estate=app.estates.find(entry=>entry.id===sheet.estate);
   sheet.estateCredit=estate&&(value.estatePaid===true||Number(value.estateCredit)>0)?estate.silver:0;
   if(estate&&!sheet.estateCredit)app.selectEstate(sheet,estate.id);
+  sheet.selectedSpells = [...new Set(sheet.selectedSpells.filter(id => typeof id === 'string' && id.length <= 100))].slice(0, 250);
   return sheet;
 };
 let saved = {};
