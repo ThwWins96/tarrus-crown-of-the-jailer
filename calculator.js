@@ -1,5 +1,10 @@
 (() => {
 const app = TarrusApp;
+const styleOptions={archery:'Стрельба · +2 к атакам дальнобойным оружием',defense:'Оборона · +1 к КД в доспехе',dueling:'Дуэлянт · +2 к урону рукопашным оружием в одной руке',great:'Сражение двуручным оружием · переброс 1 и 2 на костях урона',protection:'Защита · реакция со щитом даёт помеху атаке по союзнику рядом',two:'Сражение двумя оружиями · добавьте модификатор к урону второй атакой'};
+app.styleOptions=styleOptions;
+app.fightingStyles=s=>s.className==='Воин'?Object.keys(styleOptions):s.level<2?[]:s.className==='Следопыт'?['archery','defense','dueling','two']:s.className==='Паладин'?['defense','dueling','great','protection']:[];
+app.activeStyle=s=>app.fightingStyles(s).includes(s.fightingStyle)?s.fightingStyle:'';
+
 app.stats = ['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма'];
 app.standard = [15,14,13,12,10,8];
 app.cost = [0,1,2,3,4,5,7,9];
@@ -31,7 +36,7 @@ app.calculate = sheet => {
   const armor = sheet.inventory.find(i=>i.kind==='armor' && i.worn && i.qty>0 && Number(i.wear)!==2);
   const shield = sheet.inventory.find(i=>i.kind==='shield' && i.worn && i.qty>0 && Number(i.wear)!==2);
   const dex = modifiers[1];
-  const ac = (armor ? Number(armor.ac)||0 : 10) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Math.max(0,(Number(shield.ac)||2)-(Number(shield.wear)===1?1:0)):0)-(Number(armor?.wear)===1?1:0);
+  const ac = (armor ? Number(armor.ac)||0 : 10+(sheet.className==='Варвар'?modifiers[2]:0)) + (armor?.armor==='heavy'?0:armor?.armor==='medium'?Math.min(2,dex):dex) + (shield?Math.max(0,(Number(shield.ac)||2)-(Number(shield.wear)===1?1:0)):0)-(Number(armor?.wear)===1?1:0)+(armor&&app.activeStyle(sheet)==='defense'?1:0);
   const baseSpeed = race.speed-(race.id!==5 && armor?.armor==='heavy' && totals[0]<Number(armor.strength)?10:0);
   const coinWeight=(sheet.coins[0]+sheet.coins[1]+sheet.coins[2])/50;
   const weight = sheet.inventory.reduce((sum,i)=>sum+(Number(i.weight)||0)*(Number(i.qty)||0),coinWeight);

@@ -14,6 +14,11 @@ app.renderSheet = root => {
  const input=(key,title,type='text',attrs='')=>label(title,'<input type="'+type+'"'+data(key)+' value="'+esc(s[key])+'" '+attrs+'>');
  const area=(key,title)=>label(title,'<textarea'+data(key)+'>'+esc(s[key])+'</textarea>');
  const dropdown=(key,title,opts)=>label(title,'<select'+data(key)+'>'+select(opts,s[key])+'</select>');
+ const backup=(label,items)=>({label,items:items.map(id=>{
+  const item=app.equipment.find(entry=>entry.id===id);
+  return {...item,category:item.kind,dmg:item.damage,props:item.description,ammoType:item.ammo==='Стрелы'?'arrows':item.ammo==='Болты'?'bolts':''};
+ })});
+ const kitOptions=()=>[...app.classGuide[s.className].kits,backup('Походный набор · копьё, нож и припасы',[7,22,3,4]),backup('Лёгкий дорожный набор · посох и припасы',[23,3,4])];
  const field=(title,html,step)=>'<fieldset data-wizard-panel="'+step+'"><legend>'+title+'</legend>'+html+'</fieldset>';
  const fields=(...inputs)=>'<div class="fields">'+inputs.join('')+'</div>';
  const check=(title,attrs,checked)=>'<label class="check"><input type="checkbox" '+attrs+(checked?' checked':'')+'>'+title+'</label>';
@@ -58,7 +63,7 @@ app.renderSheet = root => {
  field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Справа видна сводка, а на последнем шаге появится лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
  field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div><div id="ancestry"></div>',1)+
  field('Шаг 2А · Юридический статус','<h2>Выберите сословие Тарруса</h2><div id="estate-cards"></div><div id="estate-note"></div>',2)+field('Шаг 2Б · Жизненный опыт','<h2>Выберите предысторию</h2><div id="background-cards"></div><p id="background-note" hidden></p>',2)+
- field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
+ field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="fighting-style"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
  field('Характеристики и порог выживания','<h2>Распределение характеристик</h2><div id="score-tools"></div><details class="folio stat-guide" open><summary>Как работают характеристики и покупка очков</summary><div class="folio-grid"><section><strong>1. Значение и модификатор</strong><p>Значение отражает возможности героя. К броску d20 прибавляется модификатор: (значение − 10) ÷ 2 с округлением вниз.</p><div class="row"><span>8–9 · −1</span><span>10–11 · 0</span><span>12–13 · +1</span><span>14–15 · +2</span><span>16–17 · +3</span></div></section><section><strong>2. Покупка очков</strong><p>Все шесть характеристик начинаются с 8. Доступно 27 очков. Повышение до 13 стоит по 1 очку за шаг. Переход к 14 и 15 стоит по 2 очка. Базовое значение ограничено 15, затем прибавляются бонусы народа и черты.</p></section></div><strong>3. За что отвечает каждая характеристика в Остмарке</strong><div class="folio-grid folio-triple"><p><b>Сила</b> — ближний бой, Атлетика и переносимый вес.</p><p><b>Ловкость</b> — стрельба, защита, инициатива, скрытность и маскировка чар.</p><p><b>Телосложение</b> — хиты, выносливость и порог шока.</p><p><b>Интеллект</b> — алхимия, расследование, знания и магия книжников.</p><p><b>Мудрость</b> — внимательность, выживание, медицина и божественная магия.</p><p><b>Харизма</b> — переговоры, обман, запугивание и магия бардов.</p></div></details>'+'<div id="stats" class="fields"></div>',4)+
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
  field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>'<div class="folio wallet-amount"><strong>'+name+'</strong><output data-wallet="'+i+'">'+s.coins[i]+'</output></div>'))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
@@ -121,8 +126,10 @@ app.renderSheet = root => {
   const pendingSubclass=s.level>1&&s.level>=(app.advancement.subclass[s.className]||99)&&!s.archetype;
   const options=[[-1,'Выбрать характеристику'],...statChoices];
   const allocations=improvements().map(level=>'<section class="folio"><strong>Характеристики · '+level+'-й уровень</strong><p>Распределите два бонуса +1. Можно выбрать одну характеристику дважды. Предел — 20.</p>'+fields(...[0,1].map(i=>label('Бонус '+(i+1),'<select data-advancement="'+level+'" data-choice="'+i+'">'+select(options,s.levelChoices[level]?.[i]??-1)+'</select>')) )+'</section>').join('');
+  const style=app.activeStyle(s);
+  const styleInfo=style?'<p>Боевой стиль: '+esc(app.styleOptions[style])+'</p>':'';
   const history=reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>({level,gain:[features(level),newSlots(level)?'Новые ячейки заклинаний':''].filter(Boolean).join(' · ')}));
-  root.querySelector('#level-progress').innerHTML='<div class="row"><strong>Уровень '+s.level+' / 15</strong><button type="button" data-action="level-up" class="wizard-primary" '+(s.level>=15?'disabled':'')+'>Повысить уровень</button><button type="button" data-action="level-down" '+(s.level<=1?'disabled':'')+'>Понизить уровень</button></div>'+
+  root.querySelector('#level-progress').innerHTML='<div class="row"><strong>Уровень '+s.level+' / 15</strong><button type="button" data-action="level-up" class="wizard-primary" '+(s.level>=15?'disabled':'')+'>Повысить уровень</button><button type="button" data-action="level-down" '+(s.level<=1?'disabled':'')+' >Понизить уровень</button></div>'+styleInfo+
    (pendingSubclass?'<p>Требуется выбрать архетип. <button type="button" data-step="3">К классу и магии</button></p>':'')+
    allocations+
    (history.length?'<details><summary>Новые умения и заклинания</summary><ul>'+history.map(x=>'<li>'+x.level+'-й уровень · '+esc(x.gain)+' '+'<button type="button" data-dismiss-level="'+x.level+'">Учтено</button>'+'</li>').join('')+'</ul></details>':'')+
@@ -170,7 +177,11 @@ app.renderSheet = root => {
   const feat=app.featGuide[s.feat], featKeys=['str','dex','con','int','wis','cha'];
   const featOptions=featSkills();
   root.querySelector('#feat-note').innerHTML=(feat?.statChoices?.length?'<div class="folio">'+dropdown('featAttribute','Характеристика +1',[[-1,'Выбрать'],...feat.statChoices.map(k=>[featKeys.indexOf(k),stats[featKeys.indexOf(k)]])])+'</div>':'')+(featOptions.length>1?'<div class="folio">'+dropdown('featSkill','Навык от черты', [['','Выбрать'],...choices(featOptions)])+'<p>Если навык уже освоен, черта даёт компетентность. Иначе она даёт владение.</p></div>':featOptions.length?'<p>Владение или компетентность от черты: '+esc(featOptions[0])+'.</p>':'');
-  root.querySelector('#kit-cards').innerHTML='<div class="folio"><strong>Стартовый набор · '+esc(s.className)+'</strong><div class="row">'+guide.kits.map((k,i)=>'<button type="button" data-kit="'+i+'" '+(s.kitApplied?'disabled':'')+'>'+esc(k.label)+'</button>').join('')+'</div>'+(s.kitApplied?'<p>Стартовый набор уже выдан.</p>':'')+'</div>';
+  const options=kitOptions();
+  const draft=options[s.kitChoice];
+  const styles=app.fightingStyles(s);
+  root.querySelector('#fighting-style').innerHTML=styles.length?'<div class="folio">'+dropdown('fightingStyle','Боевой стиль',[['','Выбрать'],...styles.map(id=>[id,app.styleOptions[id]])])+'</div>':'';
+  root.querySelector('#kit-cards').innerHTML='<div class="folio"><strong>Стартовый набор · '+esc(s.className)+'</strong>'+ (s.kitApplied?'<p>Стартовый набор подтверждён.</p>':'<div class="row">'+options.map((kit,i)=>'<button type="button" data-kit="'+i+'" aria-pressed="'+(i===s.kitChoice)+'">'+esc(kit.label)+'</button>').join('')+'</div>'+(draft?'<ul>'+draft.items.map(item=>'<li>'+esc(item.name)+' · '+item.weight+' фн.</li>').join('')+'</ul>':'<p>Выберите набор для просмотра состава.</p>')+'<button type="button" class="wizard-primary" data-confirm-kit '+(draft?'':'disabled')+'>Подтвердить стартовый набор</button>')+'</div>';
   root.querySelector('#faith-cards').innerHTML=tiles(app.religions.map(x=>tile('faith',x.name,x.name,brief(x.details[1]||x.details[0]))));
  }
  function writeStats(){
@@ -216,10 +227,29 @@ app.renderSheet = root => {
   s.temp-=absorbed;
   s.hp=Math.max(0,Math.min(max,(s.hp===''?max:Number(s.hp)||0)+delta+absorbed));
  }
+ function twoHandDamage(item){
+  if(item.damageTwo)return item.damageTwo;
+  const text=[item.properties,item.description,item.dmg].filter(Boolean).join(' ');
+  const dice=text.match(/универсальн[^\d]{0,25}(\d+[dдкk]\d+)/i)?.[1];
+  if(dice)return dice.replace(/[дкk]/i,'d');
+  const name=item.name||'';
+  if(/^(длинный меч|боевой молот|боевой топор|клевец храмовника)/i.test(name))return '1d10';
+  if(/^(копь[её]|боевой посох|посох|солнечный скипетр)/i.test(name))return '1d8';
+  if(/универсальн/i.test(text))return ({'1d6':'1d8','1d8':'1d10'})[item.damage||item.dmg]||'';
+  return '';
+ }
+ const rangedWeapon=item=>Boolean(item.ammo)||/\b(archery|ranged)\b|дальнобой/i.test(item.properties||'')||/(?:^|\s)(лук|арбалет|праща|дротик)(?:$|[\s(\/–—])/i.test(item.name);
+ const twoHandOnly=item=>/двуручн|two-handed/i.test([item.properties,item.description,item.name].join(' '));
+ const shieldRaised=()=>s.inventory.some(i=>i.kind==='shield'&&i.worn&&i.qty>0&&Number(i.wear)!==2);
+ const styleAttack=item=>app.activeStyle(s)==='archery'&&rangedWeapon(item)?2:0;
+ const styleDamage=item=>app.activeStyle(s)==='dueling'&&!rangedWeapon(item)&&!twoHandOnly(item)?2:0;
  function weaponButtons(item,d){
   if(item.kind!=='weapon'||item.qty<=0||Number(item.wear)>=2)return '';
   const mod=d.modifiers[weaponAbility(item,d)],wear=Number(item.wear)===1?1:0;
-  return '<div class="row">'+roll('Атака','1d20',item.name,mod+(hasWeapon(item)?d.proficiency:0)-wear,'attack')+(item.damage?roll('Урон',item.damage,item.name,mod-wear):'')+'</div>';
+  const two=twoHandDamage(item), blocked=shieldRaised();
+  if(blocked&&twoHandOnly(item))return '<p>Чтобы атаковать этим оружием, уберите щит.</p>';
+  return '<div class="row">'+roll('Атака','1d20',item.name,mod+(hasWeapon(item)?d.proficiency:0)-wear+styleAttack(item),'attack')+(item.damage?roll(two?'Урон одной рукой':'Урон',item.damage,item.name,mod-wear+styleDamage(item)):'')+
+   (two?(blocked?'<small>Для удара двумя руками уберите щит.</small>':roll('Урон двумя руками · '+two,two,item.name,mod-wear)):'')+'</div>';
  }
  function weaponAbility(item,d){
   const name=String(item.name||'').toLowerCase().replaceAll('ё','е').trim();
@@ -235,7 +265,7 @@ app.renderSheet = root => {
   const wear=Number(item.wear)===1?1:0;
   if(item.kind==='weapon'){
    const mod=d.modifiers[weaponAbility(item,d)];
-   return 'Атака ('+(weaponAbility(item,d)?'Ловкость':'Сила')+') '+bonus(mod+(hasWeapon(item)?d.proficiency:0)-wear)+(item.damage?' · Урон '+item.damage+bonus(mod-wear):'');
+   return 'Атака ('+(weaponAbility(item,d)?'Ловкость':'Сила')+') '+bonus(mod+(hasWeapon(item)?d.proficiency:0)-wear+styleAttack(item))+(item.damage?' · Урон '+item.damage+bonus(mod-wear+styleDamage(item)):'')+(twoHandDamage(item)?' · Двумя руками '+twoHandDamage(item)+bonus(mod-wear):'');
   }
   if(item.kind==='shield')return 'Бонус КД '+bonus((Number(item.ac)||0)-wear);
   if(item.kind==='armor'){
@@ -247,9 +277,8 @@ app.renderSheet = root => {
  function writeItems(){
   root.querySelector('#items').innerHTML=s.inventory.map((i,n)=>{
    const action=(key,title)=>'<button data-action="'+key+'" data-item="'+n+'">'+title+'</button>';
-   const weapon=i.kind==='weapon'&&i.wear!==2;
-   const d=app.calculate(s), ranged=Boolean(i.ammo), mod=d.modifiers[weaponAbility(i,d)];
-   return '<article class="card'+(i.wear===2?' broken-gear':'')+'"><div class="row"><strong class="gear-name">'+esc(i.name)+'</strong><small>'+esc(kinds[i.kind]||'Предмет')+'</small>'+action('subtract','−1')+'<output>'+esc(i.qty)+'</output>'+action('plus','+1')+action('remove','Убрать')+'</div><p>'+esc(i.description)+' '+esc(i.properties)+'</p><p>'+esc(itemStats(i,d))+'</p>'+fields(label('Вес единицы (фунты)','<input type="number" min="0" step="any" data-weight="'+n+'" value="'+esc(i.weight)+'">'),['armor','shield'].includes(i.kind)?check('Надето','data-worn="'+n+'"',i.worn):'',weapon?'':'')+(weapon?'<div class="row">'+roll('Атака','1d20',i.name,mod+(hasWeapon(i)?d.proficiency:0)-(i.wear===1?1:0),'attack')+(i.damage?roll('Урон '+i.damage,i.damage,i.name,mod-(i.wear===1?1:0)):'')+'</div>':'')+(ranged?'<div class="row"><span>'+esc(i.ammo)+' · '+(Number(i.rounds)||0)+'</span>'+action('fire','−1 выстрел')+action('recover','+1 подобрать')+action('refill','Пополнить колчан')+'</div>':'')+'</article>';
+   const d=app.calculate(s), ranged=Boolean(i.ammo);
+   return '<article class="card'+(i.wear===2?' broken-gear':'')+'"><div class="row"><strong class="gear-name">'+esc(i.name)+'</strong><small>'+esc(kinds[i.kind]||'Предмет')+'</small>'+action('subtract','−1')+'<output>'+esc(i.qty)+'</output>'+action('plus','+1')+action('remove','Убрать')+'</div><p>'+esc(i.description)+' '+esc(i.properties)+'</p><p>'+esc(itemStats(i,d))+'</p>'+fields(label('Вес единицы (фунты)','<input type="number" min="0" step="any" data-weight="'+n+'" value="'+esc(i.weight)+'">'),['armor','shield'].includes(i.kind)?check('Надето','data-worn="'+n+'"',i.worn):'')+weaponButtons(i,d)+(ranged?'<div class="row"><span>'+esc(i.ammo)+' · '+(Number(i.rounds)||0)+'</span>'+action('fire','−1 выстрел')+action('recover','+1 подобрать')+action('refill','Пополнить колчан')+'</div>':'')+'</article>';
   }).join('');
  }
  function numbers(){
@@ -344,7 +373,7 @@ app.renderSheet = root => {
    if(k==='archetype')s.arcaneSubclass=/^Мистический (рыцарь|ловкач)/.test(v);
    if(k==='literacy'&&v)s.language='';
    if(k==='language'&&v)s.literacy='';
-   if(k==='className'&&v!==s.className){s.arcaneSubclass=false;s.hitDie=''}
+   if(k==='className'&&v!==s.className){s.kitChoice=-1;s.fightingStyle='';s.arcaneSubclass=false;s.hitDie=''}
    if(k==='race')s.minor=app.races[v].asi[1]??1;
    if(k==='plus'&&v===Number(s.minor))s.minor=(v+1)%6;
    s[k]=v;
@@ -432,7 +461,7 @@ app.renderSheet = root => {
   if(choice){
    const {pick,value}=choice.dataset, oldMaximum=app.calculate(s).hp;
    if(pick==='race'){if(s.race!==Number(value))s.raceSkill='';s.race=Number(value);s.minor=app.races[s.race].asi[1]??1}
-   else if(pick==='className'&&value!==s.className){s.className=value;s.archetype='';s.arcaneSubclass=false;s.hitDie=''}
+   else if(pick==='className'&&value!==s.className){s.className=value;s.kitChoice=-1;s.fightingStyle='';s.archetype='';s.arcaneSubclass=false;s.hitDie=''}
  
    else if(pick==='feat'&&value!==s.feat){s.feat=value;s.featAttribute=-1;s.featSkill=''}
    else if(pick==='estate')app.selectEstate(s,value);
@@ -443,11 +472,15 @@ app.renderSheet = root => {
   const filterBtn=e.target.closest('[data-filter]');if(filterBtn){continent=filterBtn.dataset.filter;numbers();return}
   const kitBtn=e.target.closest('[data-kit]');
   if(kitBtn&&!s.kitApplied){
-   const kit=app.classGuide[s.className]?.kits[+kitBtn.dataset.kit];if(!kit)return;
+   if(kitOptions()[+kitBtn.dataset.kit]){s.kitChoice=+kitBtn.dataset.kit;refresh();save();}
+   return;
+  }
+  if(e.target.closest('[data-confirm-kit]')&&!s.kitApplied){
+   const kit=kitOptions()[s.kitChoice];if(!kit)return;
    const kinds={weapon:'weapon',armor:'armor',shield:'shield',ammo:'ammo'};
    for(const it of kit.items){
     const kind=kinds[it.category]||'item', ammo=it.ammoType==='bolts'?'Болты':it.ammoType==='arrows'?'Стрелы':'';
-    s.inventory.push({name:it.name,kind,qty:1,weight:it.weight,price:(it.costCopper||0)/10,description:it.note||it.props||'',armor:it.armorType,ac:it.acBase,damage:it.dmg?.match(/^[0-9]+d[0-9]+/)?.[0],ammo,rounds:ammo?20:0,worn:['armor','shield'].includes(kind)&&!s.inventory.some(x=>x.kind===kind&&x.worn)});
+    s.inventory.push({name:it.name,kind,qty:1,weight:it.weight,price:it.price??(it.costCopper||0)/10,description:it.note||it.props||'',armor:it.armorType,ac:it.acBase,damage:it.dmg?.match(/^[0-9]+d[0-9]+/)?.[0],damageTwo:twoHandDamage({...it,properties:it.props}),properties:it.props||'',ammo,rounds:ammo?20:0,worn:['armor','shield'].includes(kind)&&!s.inventory.some(x=>x.kind===kind&&x.worn)});
    }
    s.kitApplied=true;refresh();save();return;
   }
