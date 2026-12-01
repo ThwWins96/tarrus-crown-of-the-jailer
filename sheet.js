@@ -20,7 +20,9 @@ app.renderSheet = root => {
  const rules=app.creationRules;
  const raceRules=()=>rules.races.find(r=>r.name===app.races[s.race].name||r.name.startsWith(app.races[s.race].name+' ('));
  const backgroundRules=()=>rules.backgrounds[rules.aliases[s.background]?.[0]||s.background];
- const fixedSkills=()=>new Set([...(raceRules()?.skills||[]),...(backgroundRules()?.skills||[]),...(s.race===0?[skills.findIndex(([name])=>name===s.raceSkill)]:[])]);
+ const racialOptions=()=>({0:skills.map(([name])=>name),7:['Магия','История'],10:['Выступление','Запугивание']})[s.race]||[];
+ const racialSkills=()=>new Set([...raceRules()?.skills||[],...({1:['Выживание'],9:['Скрытность'],11:['Обман']}[s.race]||[]),...(racialOptions().includes(s.raceSkill)?[s.raceSkill]:[])].map(value=>typeof value==='number'?value:skills.findIndex(([name])=>name===value||name.startsWith(value+' ('))).filter(i=>i>=0));
+ const fixedSkills=()=>new Set([...racialSkills(),...(backgroundRules()?.skills||[])]);
  const pool=()=>rules.pools[s.className]||[];
  const skillLimit=()=>app.classGuide[s.className]?.count||0;
  const picked=()=>pool().filter(i=>s.skills[i]>0&&!fixedSkills().has(i)).slice(0,skillLimit());
@@ -102,7 +104,7 @@ app.renderSheet = root => {
   const choices=s.languageSlots.filter(Boolean).length;
   const checks=[
    [['Открыть первый шаг',false]],
-   [['Выбрать народ',Boolean(app.races[s.race])],['Выбрать бонусный навык трактового народа',s.race!==0||Boolean(s.raceSkill)]],
+   [['Выбрать народ',Boolean(app.races[s.race])],['Выбрать навык от народа',!racialOptions().length||racialOptions().includes(s.raceSkill)]],
    [['Выбрать сословие',Boolean(s.estate)],['Выбрать предысторию',Boolean(s.background)]],
    [['Выбрать класс',Boolean(s.className)],['Выбрать архетип на текущем уровне',s.level<(app.advancement.subclass[s.className]||99)||Boolean(s.archetype)]],
    [['Распределить все 27 очков',allocationRemaining()===0]],
@@ -154,7 +156,7 @@ app.renderSheet = root => {
   const minor=(race.id===0&&s.variant)?dropdown('minor','Бонус +1',statChoices.filter(([i])=>i!==Number(s.plus))):race.asi.length===3?dropdown('minor','Бонус +1',statChoices.filter(([i])=>race.asi.slice(1).includes(i))):'';
 
   const list=xs=>'<ul>'+xs.filter(Boolean).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
-  root.querySelector('#ancestry').innerHTML='<div class="folio"><div class="kicker">Выбранный народ · '+esc(m?.continent||race.continent)+'</div><h3>'+esc(m?.name||race.name)+'</h3><p>'+esc(m?.description||race.details[0])+'</p><p>'+esc(m?.home||'')+'</p><div class="row">'+tag('Скорость '+race.speed+' фт.')+tag(m?.vision?'Тёмное зрение '+m.vision+' фт.':'Обычное зрение')+tag(race.languages)+'</div>'+fields(lang,plus,minor)+(race.id===0?fields(dropdown('raceSkill','Бонусный навык',[['','Выбрать'],...choices(skills.map(([n])=>n))]),dropdown('raceTool','Инструмент или транспорт',[['','Выбрать'],...choices(['Инструменты кузнеца','Инструменты плотника','Инструменты кожевника','Набор травника','Сухопутный транспорт','Водный транспорт'])])):'')+'<div class="folio-grid"><div class="folio positive"><strong>Дары и особенности</strong>'+list([race.traits])+'</div><div class="folio negative"><strong>Уязвимости и помехи</strong>'+list(m?.flaws||[m?.relations])+'</div></div></div>';
+  root.querySelector('#ancestry').innerHTML='<div class="folio"><div class="kicker">Выбранный народ · '+esc(m?.continent||race.continent)+'</div><h3>'+esc(m?.name||race.name)+'</h3><p>'+esc(m?.description||race.details[0])+'</p><p>'+esc(m?.home||'')+'</p><div class="row">'+tag('Скорость '+race.speed+' фт.')+tag(m?.vision?'Тёмное зрение '+m.vision+' фт.':'Обычное зрение')+tag(race.languages)+'</div>'+fields(lang,plus,minor)+(racialOptions().length?fields(dropdown('raceSkill','Навык от народа',[['','Выбрать'],...choices(racialOptions())])):'')+(race.id===0?fields(dropdown('raceTool','Инструмент или транспорт',[['','Выбрать'],...choices(['Инструменты кузнеца','Инструменты плотника','Инструменты кожевника','Набор травника','Сухопутный транспорт','Водный транспорт'])])):'')+'<div class="folio-grid"><div class="folio positive"><strong>Дары и особенности</strong>'+list([race.traits])+'</div><div class="folio negative"><strong>Уязвимости и помехи</strong>'+list(m?.flaws||[m?.relations])+'</div></div></div>';
   root.querySelector('#estate-cards').innerHTML=tiles(app.estates.map(x=>tile('estate',x.id,x.name,brief('Грамотность: '+x.literacyLabel)+brief(x.socialText),tag(x.silver+' сг'))));
   root.querySelector('#background-cards').innerHTML=tiles(app.backgrounds.map(x=>tile('background',x,x,brief(app.creationRules.aliases[x]?.[1]||app.backgroundNotes[x]||'')+brief(app.creationRules.aliases[x]?app.backgroundNotes[app.creationRules.aliases[x][0]]||'':''))));
   root.querySelector('#class-cards').innerHTML=tiles(app.classes.map(x=>{const [tone,description]=law(x);return tile('className',x,x,brief('Кость хитов: 1к'+app.hitDice[x]+' · Навыков: '+app.classGuide[x].count),'<span class="law-dot '+tone+'" title="'+esc(description)+'" aria-label="'+esc(description)+'"></span>',tone)}),true);
@@ -192,7 +194,7 @@ app.renderSheet = root => {
    const classLevel=classTraining(j), fromFeat=featSkill()===name;
    const exp=expertiseLimit()>0&&classLevel>0&&(classLevel===2||(!fromFeat&&expertise<expertiseLimit()));
    const b=d.modifiers[i]+d.proficiency*level;
-   const reason=locked?'Дано народом или предысторией':!pool().includes(j)?'Не входит в список класса «'+s.className+'»':disabled?'Лимит навыков класса исчерпан':'';
+   const reason=locked?(racialSkills().has(j)?'Дано народом':'Дано предысторией'):!pool().includes(j)?'Не входит в список класса «'+s.className+'»':disabled?'Лимит навыков класса исчерпан':'';
    const expReason=!expertiseLimit()?'На текущем уровне класс не даёт компетентность':!classLevel?'Сначала нужно владение':!exp?'Все компетентности уже выбраны':'';
    const hint=text=>text?'<small class="skill-reason">'+esc(text)+'</small>':'';
    return '<tr'+(reason&&!locked?' class="skill-unavailable"':'')+'><td>'+esc(name)+'</td><td>'+check(locked?'Получено автоматически':'Владение','data-skill="'+j+'" '+(disabled?'disabled':''),classLevel>0)+hint(reason)+'</td><td>'+(expertiseLimit()?check('Компетентность','data-expert="'+j+'" '+(exp?'':'disabled'),classLevel===2):'—')+hint(fromFeat?(level===2?'Компетентность от черты':'Владение от черты'):expReason)+'</td><td>'+roll(bonus(b),'1d20',name,b,'check')+'</td></tr>';
@@ -429,7 +431,7 @@ app.renderSheet = root => {
   const choice=e.target.closest('[data-pick]');
   if(choice){
    const {pick,value}=choice.dataset, oldMaximum=app.calculate(s).hp;
-   if(pick==='race'){s.race=Number(value);s.minor=app.races[s.race].asi[1]??1}
+   if(pick==='race'){if(s.race!==Number(value))s.raceSkill='';s.race=Number(value);s.minor=app.races[s.race].asi[1]??1}
    else if(pick==='className'&&value!==s.className){s.className=value;s.archetype='';s.arcaneSubclass=false;s.hitDie=''}
  
    else if(pick==='feat'&&value!==s.feat){s.feat=value;s.featAttribute=-1;s.featSkill=''}
