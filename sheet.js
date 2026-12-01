@@ -6,7 +6,8 @@ const steps=['Памятка новичка','Народ','Сословие и �
 const seals=[["Корона на червлени","#781e28","M23 32l11 7 6-13 6 13 11-7-5 19H28z M28 56h24"],["Серебряный месяц","#243754","M49 22a19 19 0 1 0 9 32 21 21 0 0 1-9-32z M58 22v12m-6-6h12"],["Башня пограничья","#283c36","M27 57V35h-4V24h8v7h5v-7h8v7h5v-7h8v11h-4v22z M37 57V45q3-6 6 0v12"],["Золотой шеврон","#643820","M20 51l20-23 20 23-6 5-14-16-14 16z M40 19v7m-4-4h8"],["Дубовый лист","#304b35","M29 57c10-7 6-14 4-18-3-5 1-10 6-7-2-8 5-12 9-6 6-3 10 2 7 7 6 5 2 12-5 10 2 8-5 11-11 7 M29 57l19-21"],["Сокол на лазури","#324363","M40 33 18 23l8 15 9 4-6 8 9-2 2 10 3-10 8 2-5-8 9-4 7-15-22 10z"],["Солнце на пурпуре","#52304f","M40 20v8m0 26v8M19 41h8m26 0h8M25 26l6 6m18 18 6 6m0-30-6 6M31 50l-6 6 M40 30a11 11 0 1 0 0 22 11 11 0 0 0 0-22z"],["Ключ на черни","#292728","M40 24a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M40 44v17m0-4h10m-10-6h7"]];
 app.renderSheet = root => {
  const {esc,heading,select}=app,s=app.sheet;
- let continent='';
+ let continent='', replacingKit=false;
+ const oldKitItems=new Set();
  const choices=values=>values.map(x=>[x,x]);
  const statChoices=stats.map((x,i)=>[i,x]);
  const label=(title,control)=>'<label>'+title+control+'</label>';
@@ -179,9 +180,10 @@ app.renderSheet = root => {
   root.querySelector('#feat-note').innerHTML=(feat?.statChoices?.length?'<div class="folio">'+dropdown('featAttribute','Характеристика +1',[[-1,'Выбрать'],...feat.statChoices.map(k=>[featKeys.indexOf(k),stats[featKeys.indexOf(k)]])])+'</div>':'')+(featOptions.length>1?'<div class="folio">'+dropdown('featSkill','Навык от черты', [['','Выбрать'],...choices(featOptions)])+'<p>Если навык уже освоен, черта даёт компетентность. Иначе она даёт владение.</p></div>':featOptions.length?'<p>Владение или компетентность от черты: '+esc(featOptions[0])+'.</p>':'');
   const options=kitOptions();
   const draft=options[s.kitChoice];
+  const legacy=s.kitApplied&&!s.kitTracked;
   const styles=app.fightingStyles(s);
   root.querySelector('#fighting-style').innerHTML=styles.length?'<div class="folio">'+dropdown('fightingStyle','Боевой стиль',[['','Выбрать'],...styles.map(id=>[id,app.styleOptions[id]])])+'</div>':'';
-  root.querySelector('#kit-cards').innerHTML='<div class="folio"><strong>Стартовый набор · '+esc(s.className)+'</strong>'+ (s.kitApplied?'<p>Стартовый набор подтверждён.</p>':'<div class="row">'+options.map((kit,i)=>'<button type="button" data-kit="'+i+'" aria-pressed="'+(i===s.kitChoice)+'">'+esc(kit.label)+'</button>').join('')+'</div>'+(draft?'<ul>'+draft.items.map(item=>'<li>'+esc(item.name)+' · '+item.weight+' фн.</li>').join('')+'</ul>':'<p>Выберите набор для просмотра состава.</p>')+'<button type="button" class="wizard-primary" data-confirm-kit '+(draft?'':'disabled')+'>Подтвердить стартовый набор</button>')+'</div>';
+  root.querySelector('#kit-cards').innerHTML='<div class="folio"><strong>Стартовый набор · '+esc(s.className)+'</strong>'+ (s.kitApplied&&!replacingKit?'<p>Стартовый набор подтверждён.</p><button type="button" data-replace-kit>Заменить стартовый набор</button>':'<div class="row">'+options.map((kit,i)=>'<button type="button" data-kit="'+i+'" aria-pressed="'+(i===s.kitChoice)+'">'+esc(kit.label)+'</button>').join('')+'</div>'+(draft?'<ul>'+draft.items.map(item=>'<li>'+esc(item.name)+' · '+item.weight+' фн.</li>').join('')+'</ul>':'<p>Выберите набор для просмотра состава.</p>')+(replacingKit?(legacy?'<p>Отметьте предметы старого набора. С каждого отмеченного предмета будет снята одна единица. Если предметов уже нет, оставьте список пустым.</p>'+s.inventory.map((item,i)=>'<label class="check"><input type="checkbox" data-old-kit="'+i+'" '+(oldKitItems.has(item)?'checked':'')+'>'+esc(item.name)+' × '+item.qty+'</label>').join(''):'<p>Предметы предыдущего комплекта будут заменены.</p>')+'<button type="button" data-cancel-kit>Отмена</button>':'')+'<button type="button" class="wizard-primary" data-confirm-kit '+(draft?'':'disabled')+'>Подтвердить стартовый набор</button>')+'</div>';
   root.querySelector('#faith-cards').innerHTML=tiles(app.religions.map(x=>tile('faith',x.name,x.name,brief(x.details[1]||x.details[0]))));
  }
  function writeStats(){
@@ -470,19 +472,32 @@ app.renderSheet = root => {
    refresh();save();return;
   }
   const filterBtn=e.target.closest('[data-filter]');if(filterBtn){continent=filterBtn.dataset.filter;numbers();return}
+  const oldKit=e.target.closest('[data-old-kit]');
+  if(oldKit){const item=s.inventory[Number(oldKit.dataset.oldKit)];if(oldKit.checked)oldKitItems.add(item);else oldKitItems.delete(item);return}
+  if(e.target.closest('[data-replace-kit]')||e.target.closest('[data-cancel-kit]')){
+   replacingKit=Boolean(e.target.closest('[data-replace-kit]'));
+   oldKitItems.clear();refresh();return;
+  }
   const kitBtn=e.target.closest('[data-kit]');
-  if(kitBtn&&!s.kitApplied){
+  if(kitBtn&&(!s.kitApplied||replacingKit)){
    if(kitOptions()[+kitBtn.dataset.kit]){s.kitChoice=+kitBtn.dataset.kit;refresh();save();}
    return;
   }
-  if(e.target.closest('[data-confirm-kit]')&&!s.kitApplied){
+  if(e.target.closest('[data-confirm-kit]')&&(!s.kitApplied||replacingKit)){
    const kit=kitOptions()[s.kitChoice];if(!kit)return;
+   if(s.kitApplied){
+    s.inventory=s.inventory.filter(item=>{
+     if(s.kitTracked?!item.starterKit:!oldKitItems.has(item))return true;
+     item.qty--;delete item.starterKit;
+     return item.qty>0;
+    });
+   }
    const kinds={weapon:'weapon',armor:'armor',shield:'shield',ammo:'ammo'};
    for(const it of kit.items){
     const kind=kinds[it.category]||'item', ammo=it.ammoType==='bolts'?'Болты':it.ammoType==='arrows'?'Стрелы':'';
-    s.inventory.push({name:it.name,kind,qty:1,weight:it.weight,price:it.price??(it.costCopper||0)/10,description:it.note||it.props||'',armor:it.armorType,ac:it.acBase,damage:it.dmg?.match(/^[0-9]+d[0-9]+/)?.[0],damageTwo:twoHandDamage({...it,properties:it.props}),properties:it.props||'',ammo,rounds:ammo?20:0,worn:['armor','shield'].includes(kind)&&!s.inventory.some(x=>x.kind===kind&&x.worn)});
+    s.inventory.push({starterKit:true,name:it.name,kind,qty:1,weight:it.weight,price:it.price??(it.costCopper||0)/10,description:it.note||it.props||'',armor:it.armorType,ac:it.acBase,damage:it.dmg?.match(/^[0-9]+d[0-9]+/)?.[0],damageTwo:twoHandDamage({...it,properties:it.props}),properties:it.props||'',ammo,rounds:ammo?20:0,worn:['armor','shield'].includes(kind)&&!s.inventory.some(x=>x.kind===kind&&x.worn)});
    }
-   s.kitApplied=true;refresh();save();return;
+   s.kitApplied=true;s.kitTracked=true;replacingKit=false;oldKitItems.clear();refresh();save();return;
   }
   const stepButton=e.target.closest('[data-step]');if(stepButton){stepTo(stepButton.dataset.step,true);return}
   const b=e.target.closest('[data-action]');if(!b)return;
