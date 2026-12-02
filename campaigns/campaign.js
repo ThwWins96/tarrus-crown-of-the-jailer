@@ -8,6 +8,7 @@
   const message = text => { $('status').textContent = text }
   const callbackUrl = new URL('./',location.href).href
   let client, session, channel, recovery = false, selected = null, refreshId = 0, legacyEnabled = false
+  let sheetCampaign, sheetChannel, sheetRead = 0, importDraft
 
   async function value(result) {
     const { data, error } = await result
@@ -21,6 +22,7 @@
     if (error.code === 'email_not_confirmed') return 'Подтвердите адрес электронной почты.'
     if (error.code === '22023') return 'Проверьте параметры или срок действия приглашения.'
     if (error.code === '23514' || error.code === '23502') return 'Проверьте введённые данные.'
+    if (error.code === '40001') return 'Лист изменился в другой сессии. Проверьте обновлённое значение.'
     return 'Операция не выполнена. Проверьте подключение и повторите.'
   }
   async function act(button, operation) {
@@ -65,6 +67,10 @@
       for (const campaign of campaigns) {
         const item = document.createElement('li')
         item.textContent = campaign.name + ' · ' + roleNames[campaign.role] + ' '
+        const sheets = document.createElement('button')
+        sheets.textContent = 'Листы'
+        sheets.addEventListener('click', () => void act(sheets, () => openSheets(campaign)))
+        item.append(sheets)
         if (canManage(campaign.role)) {
           const button = document.createElement('button')
           button.textContent = 'Управлять'
@@ -72,6 +78,13 @@
           item.append(button)
         }
         $('campaigns').append(item)
+      }
+      if (sheetCampaign) {
+        const access = campaigns.find(campaign => campaign.id === sheetCampaign.id)
+        if (!access) closeSheets()
+        else if (access.role !== sheetCampaign.role) {
+          await openSheets(access)
+        }
       }
       if (selected) {
         const current = campaigns.find(campaign => campaign.id === selected.id)
@@ -82,7 +95,84 @@
       if (sequence !== refreshId) return
       $('campaigns').replaceChildren()
       clearManagement()
+      closeSheets()
       message('Не удалось получить список кампаний.')
+    }
+  }
+  function closeSheets() {
+    sheetCampaign = null
+    sheetRead++
+    if (sheetChannel) void client.removeChannel(sheetChannel)
+    sheetChannel = null
+    $('characters').hidden = true
+    $('character-list').replaceChildren()
+    $('character-import').reset()
+    clearImport()
+  }
+  function clearImport() {
+    importDraft = null
+    $('character-preview').hidden = true
+    $('character-preview').textContent = ''
+    $('character-confirm').hidden = true
+  }
+  async function openSheets(campaign) {
+    closeSheets()
+    sheetCampaign = campaign
+    $('characters').hidden = false
+    $('character-import').hidden = campaign.role === 'observer'
+    $('character-campaign').textContent = 'Листы · ' + campaign.name
+    const current = client.channel('characters-' + campaign.id)
+    sheetChannel = current
+    const refreshIfCurrent = () => {
+      if (sheetChannel === current) void refreshSheets().catch(error => message(explain(error)))
+    }
+    current.on('postgres_changes', {
+      event:'INSERT',schema:'public',table:'tarrus_character_sheets',filter:'campaign_id=eq.' + campaign.id
+    },refreshIfCurrent).on('postgres_changes', {
+      event:'UPDATE',schema:'public',table:'tarrus_character_sheets',filter:'campaign_id=eq.' + campaign.id
+    },refreshIfCurrent).subscribe(status=>{ if (status === 'SUBSCRIBED') refreshIfCurrent() })
+    await refreshSheets()
+  }
+  async function refreshSheets() {
+    if (!sheetCampaign || !session || recovery) return
+    const request = ++sheetRead
+    const rows = await value(client.from('tarrus_character_sheets')
+      .select('id,sheet,version').eq('campaign_id',sheetCampaign.id).order('updated_at',{ascending:false}))
+    if (request !== sheetRead) return
+    const list = $('character-list')
+    list.replaceChildren()
+    if (!rows.length) {
+      const item = document.createElement('li')
+      item.textContent = 'Нет доступных листов.'
+      list.append(item)
+    }
+    for (const { id,sheet,version } of rows) {
+      const item = document.createElement('li')
+      item.textContent = [sheet.name || 'Без имени',sheet.className,sheet.level && 'ур. ' + sheet.level].filter(Boolean).join(' · ')
+      const form = document.createElement('form')
+      const label = document.createElement('label')
+      label.textContent = 'Текущие HP'
+      const hp = document.createElement('input')
+      hp.type = 'number'
+      hp.min = '0'
+      hp.max = '9999'
+      hp.required = true
+      hp.value = Number.isInteger(sheet.hp) ? String(sheet.hp) : ''
+      hp.readOnly = sheetCampaign.role === 'observer'
+      label.append(hp)
+      const save = document.createElement('button')
+      save.textContent = 'Сохранить HP'
+      save.hidden = hp.readOnly
+      form.append(label,save)
+      form.onsubmit = event => {
+        event.preventDefault()
+        void act(save,async () => {
+          try { await rpc('patch_character',{p_id:id,p_version:version,p_patch:{hp:hp.valueAsNumber}}) }
+          finally { await refreshSheets() }
+        })
+      }
+      item.append(form)
+      list.append(item)
     }
   }
   async function manage(campaign) {
@@ -137,6 +227,7 @@
     if (oldUser !== session?.user.id || recovery) {
       refreshId++
       $('administrator').hidden = true
+      closeSheets()
       clearManagement()
       $('campaigns').replaceChildren()
       if (channel) void client.removeChannel(channel)
@@ -175,7 +266,9 @@
         setTimeout(() => showSession(next,event), 0)
       })
       message('')
-      window.addEventListener('online', () => void refresh())
+      window.addEventListener('online', () => {
+        void refresh().then(() => refreshSheets()).catch(error => message(explain(error)))
+      })
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void refresh()
       })
@@ -223,6 +316,37 @@
     if (selected?.id !== campaign.id) return
     $('code').value = invite.code
     $('invite-result').hidden = false
+  })
+  bind('character-import',async fields => {
+    clearImport()
+    const campaign = sheetCampaign
+    const source = fields.get('source')
+    if (!campaign || !source?.size || source.size > 1000000) {
+      message('Выберите JSON-файл размером до 1 МБ.')
+      return
+    }
+    let payload
+    try { payload = JSON.parse(await source.text()) }
+    catch { message('Не удалось прочитать JSON.'); return }
+    if (sheetCampaign !== campaign) return
+    if (!Array.isArray(payload?.scores) || payload.scores.length !== 6 || !payload.scores.every(Number.isFinite)) {
+      message('Выберите экспортированный лист Тарруса с шестью характеристиками.')
+      return
+    }
+    importDraft = payload
+    $('character-preview').textContent = 'К импорту · ' + [payload.name || 'Без имени',payload.className,payload.level && 'ур. ' + payload.level].filter(Boolean).join(' · ')
+    $('character-preview').hidden = false
+    $('character-confirm').hidden = false
+  })
+  $('character-confirm').onclick = () => void act($('character-confirm'),async () => {
+    const campaign = sheetCampaign
+    if (!campaign || !importDraft) return
+    await rpc('create_character',{p_campaign:campaign.id,p_payload:importDraft,p_import:true})
+    if (sheetCampaign !== campaign) return
+    clearImport()
+    $('character-import').reset()
+    await refreshSheets()
+    message('Лист доступен в кампании.')
   })
   $('legacy').onclick = () => void act($('legacy'),async () => {
     const response = await fetch('../api/ecosystem/link',{method:'POST',headers:{Authorization:'Bearer ' + session.access_token}})

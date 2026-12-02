@@ -50,6 +50,16 @@
       <label>Код приглашения <input name="code" maxlength="64" required></label>
       <button>Вступить в кампанию</button>
     </form>
+    <section id="characters" hidden>
+      <h2 id="character-campaign"></h2>
+      <ul id="character-list"></ul>
+      <form id="character-import">
+        <label>Лист Тарруса <input name="source" type="file" accept=".json,application/json" required></label>
+        <button>Предпросмотр импорта</button>
+      </form>
+      <p id="character-preview" hidden></p>
+      <button id="character-confirm" type="button" hidden>Сохранить лист в кампанию</button>
+    </section>
     <section id="management" hidden>
       <h2 id="selected"></h2>
       <form id="invite">
