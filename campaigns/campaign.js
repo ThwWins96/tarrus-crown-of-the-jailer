@@ -277,6 +277,17 @@
         }
       })
       item.append(history,revisions)
+      if (!$('administrator').hidden) {
+        const remove=document.createElement('button')
+        remove.type='button'; remove.textContent='Удалить лист из кампании'
+        remove.onclick=()=>void act(remove,async()=>{
+          if(!window.confirm('Убрать лист «'+(sheet.name||'Без имени')+'» из кампании? Токены останутся на сцене.')) return
+          await rpc('archive_character',{p_id:id})
+          await refreshSheets()
+          message('Лист убран из кампании.')
+        })
+        item.append(remove)
+      }
       if (canManage(sheetCampaign.role)) {
         const notes=document.createElement('button'), notesForm=document.createElement('form')
         notes.type='button'; notes.textContent='Закрытые заметки мастера'
@@ -409,7 +420,7 @@
       const current = client.channel('campaign-feed-' + user)
       channel = current
       current.on('postgres_changes', {schema:'public',table:'tarrus_campaign_feed',event:'*',filter:'user_id=eq.' + user}, () => {
-        if (channel === current) void refresh()
+        if (channel === current) void refresh().then(()=>refreshSheets()).catch(error=>message(explain(error)))
       }).subscribe(status => {
         if (channel !== current) return
         $('connection').textContent = status === 'SUBSCRIBED'
