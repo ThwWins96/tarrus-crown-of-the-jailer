@@ -13,6 +13,7 @@
   let userPage = 0, usersRequest = 0
   let sheetChoices = []
   let requestedCampaign = new URLSearchParams(location.search).get('campaign')
+  let cloudTokens = false
   const stamp = value => value ? new Date(value).toLocaleString('ru') : '—'
 
   async function value(result) {
@@ -22,6 +23,7 @@
   }
   const rpc = (name, args) => value(client.rpc('tarrus_' + name, args))
   function explain(error) {
+    if (error.tableMessage) return error.tableMessage
     if (error.code === '42501') return 'У этого аккаунта нет доступа к операции.'
     if (error.code === 'invalid_credentials') return 'Проверьте логин и пароль.'
     if (error.code === 'user_already_exists' || error.code === 'email_exists') return 'Такой логин уже занят. Выберите другой или войдите с вашим паролем.'
@@ -208,6 +210,18 @@
       edit.href = editorLink(id)
       edit.textContent = 'Открыть полный лист'
       item.append(summary,edit)
+      if (cloudTokens && canManage(sheetCampaign.role)) {
+        for (const [mode,label] of [['linked','Поставить связанный токен'],['copy','Поставить отдельную копию']]) {
+          const button=document.createElement('button')
+          button.type='button';button.textContent=label
+          button.onclick=()=>void act(button,async()=>{
+            const room=await tableRequest('ecosystem/campaigns/'+encodeURIComponent(sheetCampaign.id)+'/room')
+            await tableRequest('rooms/'+encodeURIComponent(room.id)+'/cloud-characters/'+encodeURIComponent(id)+'/place',{mode})
+            location.assign('../room/'+encodeURIComponent(room.id))
+          })
+          item.append(button)
+        }
+      }
       const form = document.createElement('form')
       const label = document.createElement('label')
       label.textContent = 'Текущие HP'
@@ -412,6 +426,7 @@
       const config = await response.json()
       if (!window.supabase || !config.url || !config.publishableKey) throw Error()
       legacyEnabled = config.legacyLink === true
+      cloudTokens = config.cloudTokens === true
       client = window.supabase.createClient(config.url, config.publishableKey, {
         auth:{flowType:'pkce',storageKey:'tarrus-campaign-auth-v1'}
       })
@@ -523,16 +538,22 @@
     if (!response.ok) throw Error()
     message('Аккаунты связаны.')
   })
-  $('create-campaign-table').onclick=()=>void act($('create-campaign-table'),async()=>{
-    if(!selected||!session)return
-    const response=await fetch('../api/ecosystem/campaigns/'+encodeURIComponent(selected.id)+'/room',{
-      method:'POST',headers:{Authorization:'Bearer '+session.access_token},
+  async function tableRequest(path,body) {
+    const response=await fetch('../api/'+path,{
+      method:'POST',headers:{Authorization:'Bearer '+session.access_token,...(body?{'Content-Type':'application/json'}:{})},
+      body:body?JSON.stringify(body):undefined,
     })
     const data=await response.json()
     if(!response.ok) {
-      message(typeof data.error==='string'?data.error:'Стол не удалось открыть.')
-      return
+      const error=new Error()
+      error.tableMessage=typeof data.error==='string'?data.error:'Стол не удалось открыть.'
+      throw error
     }
+    return data
+  }
+  $('create-campaign-table').onclick=()=>void act($('create-campaign-table'),async()=>{
+    if(!selected||!session)return
+    const data=await tableRequest('ecosystem/campaigns/'+encodeURIComponent(selected.id)+'/room')
     location.assign('../room/'+encodeURIComponent(data.id))
   })
   void start()
