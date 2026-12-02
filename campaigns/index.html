@@ -7,7 +7,7 @@
   <title>Кампании</title>
   <link rel="stylesheet" href="./campaign.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script defer src="./campaign.js?v=characters"></script>
+  <script defer src="./campaign.js?v=visible-sheets"></script>
 </head>
 <body>
 <main>
@@ -65,6 +65,14 @@
       <label>Код приглашения <input name="code" maxlength="64" required></label>
       <button>Вступить в кампанию</button>
     </form>
+    <section id="sheet-entry">
+      <h2>Облачные листы персонажей</h2>
+      <p id="sheet-entry-hint"></p>
+      <label id="sheet-campaign-label" hidden>Кампания для листов
+        <select id="sheet-campaign-picker"></select>
+      </label>
+      <button id="sheet-entry-create" type="button" hidden>Создать кампанию для листов</button>
+    </section>
     <section id="characters" hidden>
       <h2 id="character-campaign"></h2>
       <ul id="character-list"></ul>

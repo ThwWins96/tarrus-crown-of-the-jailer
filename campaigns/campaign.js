@@ -11,6 +11,7 @@
   let client, session, channel, recovery = false, selected = null, refreshId = 0, legacyEnabled = false
   let sheetCampaign, sheetChannel, sheetRead = 0, importDraft
   let userPage = 0, usersRequest = 0
+  let sheetChoices = []
   const stamp = value => value ? new Date(value).toLocaleString('ru') : '—'
 
   async function value(result) {
@@ -65,6 +66,7 @@
       if (!admin) closeUsers()
       /** @type {Campaign[]} */
       const campaigns = rows.map(row => admin ? {...row,role:'admin'} : {...row.campaign,role:row.role})
+      showSheetChoices(campaigns)
       $('campaigns').replaceChildren()
       if (!campaigns.length) {
         const item = document.createElement('li')
@@ -75,7 +77,7 @@
         const item = document.createElement('li')
         item.textContent = campaign.name + ' · ' + roleNames[campaign.role] + ' '
         const sheets = document.createElement('button')
-        sheets.textContent = 'Листы'
+        sheets.textContent = 'Листы персонажей'
         sheets.addEventListener('click', () => void act(sheets, () => openSheets(campaign)))
         item.append(sheets)
         if (canManage(campaign.role)) {
@@ -103,8 +105,31 @@
       $('campaigns').replaceChildren()
       clearManagement()
       closeSheets()
+      showSheetChoices([])
       message('Не удалось получить список кампаний.')
     }
+  }
+  function showSheetChoices(campaigns) {
+    sheetChoices=campaigns
+    const picker=$('sheet-campaign-picker')
+    picker.replaceChildren(new Option('Выберите кампанию',''))
+    for (const campaign of campaigns) picker.add(new Option(campaign.name,campaign.id))
+    if (sheetCampaign && campaigns.some(campaign=>campaign.id===sheetCampaign.id)) picker.value=sheetCampaign.id
+    $('sheet-campaign-label').hidden=!campaigns.length
+    $('sheet-entry-create').hidden=Boolean(campaigns.length)
+    $('sheet-entry-hint').textContent=campaigns.length
+      ? 'Выберите кампанию, чтобы открыть, создать или импортировать лист.'
+      : 'Листы хранятся внутри кампании. Создайте кампанию или вступите по коду приглашения.'
+  }
+  $('sheet-entry-create').onclick=()=>{
+    const input=$('create').elements.name
+    if(!input.value) input.value='Корона Тюремщика'
+    input.focus()
+  }
+  $('sheet-campaign-picker').onchange=()=>{
+    const campaign=sheetChoices.find(item=>item.id===$('sheet-campaign-picker').value)
+    if(campaign) void openSheets(campaign).catch(error=>message(explain(error)))
+    else closeSheets()
   }
   function closeSheets() {
     sheetCampaign = null
@@ -126,6 +151,7 @@
   async function openSheets(campaign) {
     closeSheets()
     sheetCampaign = campaign
+    $('sheet-campaign-picker').value=campaign.id
     $('characters').hidden = false
     $('character-import').hidden = campaign.role === 'observer'
     $('character-create').hidden = campaign.role === 'observer'
@@ -344,6 +370,7 @@
       closeSheets()
       clearManagement()
       $('campaigns').replaceChildren()
+      showSheetChoices([])
       if (channel) void client.removeChannel(channel)
       channel = null
     }
@@ -421,9 +448,11 @@
   $('logout').onclick = () => void act($('logout'),() => value(client.auth.signOut({scope:'local'})))
   $('reload').onclick = () => void act($('reload'),refresh)
   bind('create', async fields => {
-    await rpc('create_campaign',{p_name:fields.get('name').trim()})
+    const id=await rpc('create_campaign',{p_name:fields.get('name').trim()})
     $('create').reset()
     await refresh()
+    const campaign=sheetChoices.find(item=>item.id===id)
+    if(campaign) await openSheets(campaign)
   })
   bind('join', async fields => {
     await rpc('join_campaign',{p_code:fields.get('code').trim()})
