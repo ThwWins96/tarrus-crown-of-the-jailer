@@ -10,6 +10,8 @@
   const nicknamePattern = /^[a-zа-яё0-9][a-zа-яё0-9_-]{2,23}$/u
   let client, session, channel, recovery = false, selected = null, refreshId = 0, legacyEnabled = false
   let sheetCampaign, sheetChannel, sheetRead = 0, importDraft
+  let userPage = 0, usersRequest = 0
+  const stamp = value => value ? new Date(value).toLocaleString('ru') : '—'
 
   async function value(result) {
     const { data, error } = await result
@@ -59,6 +61,8 @@
         : await value(client.from('tarrus_campaign_members').select('role,campaign:tarrus_campaigns!inner(id,name)').order('joined_at'))
       if (sequence !== refreshId) return
       $('administrator').hidden = !admin
+      $('show-users').hidden = !admin
+      if (!admin) closeUsers()
       /** @type {Campaign[]} */
       const campaigns = rows.map(row => admin ? {...row,role:'admin'} : {...row.campaign,role:row.role})
       $('campaigns').replaceChildren()
@@ -110,6 +114,7 @@
     $('characters').hidden = true
     $('character-list').replaceChildren()
     $('character-import').reset()
+    $('character-create').reset()
     clearImport()
   }
   function clearImport() {
@@ -123,6 +128,7 @@
     sheetCampaign = campaign
     $('characters').hidden = false
     $('character-import').hidden = campaign.role === 'observer'
+    $('character-create').hidden = campaign.role === 'observer'
     $('character-campaign').textContent = 'Листы · ' + campaign.name
     const current = client.channel('characters-' + campaign.id)
     sheetChannel = current
@@ -140,7 +146,7 @@
     if (!sheetCampaign || !session || recovery) return
     const request = ++sheetRead
     const rows = await value(client.from('tarrus_character_sheets')
-      .select('id,sheet,version').eq('campaign_id',sheetCampaign.id).order('updated_at',{ascending:false}))
+      .select('id,sheet,version,owner_id').eq('campaign_id',sheetCampaign.id).order('updated_at',{ascending:false}))
     if (request !== sheetRead) return
     const list = $('character-list')
     list.replaceChildren()
@@ -149,16 +155,33 @@
       item.textContent = 'Нет доступных листов.'
       list.append(item)
     }
-    for (const { id,sheet,version } of rows) {
+    for (const { id,sheet,version,owner_id } of rows) {
       const item = document.createElement('li')
       item.textContent = [sheet.name || 'Без имени',sheet.className,sheet.level && 'ур. ' + sheet.level].filter(Boolean).join(' · ')
+      if (typeof sheet.portrait === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(sheet.portrait)) {
+        const portrait = document.createElement('img')
+        portrait.src=sheet.portrait; portrait.alt='Портрет персонажа'; portrait.width=52; portrait.height=52
+        portrait.loading='lazy'
+        item.prepend(portrait)
+      }
+      const summary = document.createElement('p')
+      const owner = owner_id === session.user.id ? 'вы' : (owner_id?.slice(0,8) ?? '—')
+      const conditions = sheet.conditions && typeof sheet.conditions === 'object'
+        ? Object.keys(sheet.conditions).filter(key=>sheet.conditions[key]).join(', ') : ''
+      summary.textContent = 'Владелец · ' + owner + ' · HP ' + (sheet.hp === '' ? sheet.maxHP ?? '—' : sheet.hp ?? '—')
+        + '/' + (sheet.maxHP ?? '—') + ' · врем. ' + (sheet.temp ?? 0) + ' · КД ' + (sheet.armor ?? '—')
+        + ' · истощение ' + (sheet.exhaustion ?? 0) + (conditions ? ' · ' + conditions : '')
+      const edit = document.createElement('a')
+      edit.href = editorLink(id)
+      edit.textContent = 'Открыть полный лист'
+      item.append(summary,edit)
       const form = document.createElement('form')
       const label = document.createElement('label')
       label.textContent = 'Текущие HP'
       const hp = document.createElement('input')
       hp.type = 'number'
       hp.min = '0'
-      hp.max = '9999'
+      hp.max = '999999'
       hp.required = true
       hp.value = Number.isInteger(sheet.hp) ? String(sheet.hp) : ''
       hp.readOnly = sheetCampaign.role === 'observer'
@@ -175,9 +198,93 @@
         })
       }
       item.append(form)
+      const history = document.createElement('button'), revisions = document.createElement('ul')
+      history.type='button'; history.textContent='История изменений'
+      history.onclick = () => void act(history,async () => {
+        const entries=await rpc('character_history',{p_id:id})
+        revisions.replaceChildren()
+        for (const entry of entries) {
+          const change=document.createElement('li')
+          change.textContent='Редакция ' + entry.version + ' · ' + stamp(entry.recorded_at) + ' · '
+            + (entry.actor_id === session.user.id ? 'вы' : entry.actor_id.slice(0,8)) + ' · '
+            + (entry.changed_fields.join(', ') || 'личные поля')
+          if (entry.previous_sheet && entry.changed_fields.length) {
+            const details=document.createElement('details'), label=document.createElement('summary'), values=document.createElement('pre')
+            label.textContent='Предыдущие значения'
+            values.textContent=JSON.stringify(Object.fromEntries(entry.changed_fields.map(key=>[key,entry.previous_sheet[key]])),null,2)
+            details.append(label,values);change.append(details)
+          }
+          if (entry.previous_sheet && !hp.readOnly) {
+            const restore=document.createElement('button')
+            restore.type='button';restore.textContent='Восстановить редакцию ' + (entry.version-1)
+            restore.onclick=()=>void act(restore,async () => {
+              if (!window.confirm(owner_id === session.user.id
+                ? 'Восстановить общие и личные поля листа? Это создаст новую редакцию.'
+                : 'Восстановить общие поля листа? Это создаст новую редакцию.')) return
+              await rpc('restore_character',{p_id:id,p_version:version,p_revision:entry.version})
+              await refreshSheets()
+            })
+            change.append(' ',restore)
+          }
+          revisions.append(change)
+        }
+      })
+      item.append(history,revisions)
+      if (canManage(sheetCampaign.role)) {
+        const notes=document.createElement('button'), notesForm=document.createElement('form')
+        notes.type='button'; notes.textContent='Закрытые заметки мастера'
+        notes.onclick=()=>void act(notes,async () => {
+          const label=document.createElement('label'), area=document.createElement('textarea'), button=document.createElement('button')
+          label.textContent='Заметки мастера'; area.maxLength=8000; label.append(area)
+          area.value=await rpc('character_gm_notes',{p_id:id})
+          button.textContent='Сохранить заметки'
+          notesForm.replaceChildren(label,button)
+          notesForm.onsubmit=event=>{
+            event.preventDefault()
+            void act(button,async()=>{
+              await rpc('character_gm_notes',{p_id:id,p_note:area.value})
+              message('Заметки мастера сохранены.')
+            })
+          }
+        })
+        item.append(notes,notesForm)
+      }
       list.append(item)
     }
   }
+  function editorLink(id) {
+    const path = legacyEnabled ? 'https://thwwins96.github.io/tarrus-crown-of-the-jailer/' : '../'
+    const url = new URL(path,location.href)
+    url.searchParams.set('character',id)
+    url.hash='sheet'
+    return url.href
+  }
+  function closeUsers() {
+    usersRequest++
+    $('users-panel').hidden=true
+    $('registered-users').replaceChildren()
+  }
+  async function listUsers(page) {
+    const requested=++usersRequest
+    const rows=await rpc('registered_users',{p_page:page})
+    if (requested !== usersRequest || $('show-users').hidden) return
+    userPage=page
+    $('users-panel').hidden=false
+    $('users-prev').disabled=page===0
+    $('users-next').disabled=rows.length<=50
+    const list=$('registered-users')
+    list.replaceChildren()
+    for (const row of rows.slice(0,50)) {
+      const item=document.createElement('li')
+      item.textContent=(row.login || 'Аккаунт') + (row.is_admin ? ' · администратор' : '')
+        + ' · регистрация ' + stamp(row.created_at) + ' · последний вход ' + stamp(row.last_sign_in_at)
+      list.append(item)
+    }
+  }
+  $('show-users').onclick=()=>void act($('show-users'),()=>listUsers(0))
+  $('users-prev').onclick=()=>void listUsers(userPage-1).catch(error=>message(explain(error)))
+  $('users-next').onclick=()=>void listUsers(userPage+1).catch(error=>message(explain(error)))
+  $('users-close').onclick=closeUsers
   async function manage(campaign) {
     if (selected?.id !== campaign.id) clearManagement()
     selected = campaign
@@ -232,6 +339,8 @@
     if (oldUser !== session?.user.id || recovery) {
       refreshId++
       $('administrator').hidden = true
+      $('show-users').hidden = true
+      closeUsers()
       closeSheets()
       clearManagement()
       $('campaigns').replaceChildren()
@@ -349,6 +458,12 @@
     $('character-preview').textContent = 'К импорту · ' + [payload.name || 'Без имени',payload.className,payload.level && 'ур. ' + payload.level].filter(Boolean).join(' · ')
     $('character-preview').hidden = false
     $('character-confirm').hidden = false
+  })
+  bind('character-create',async fields => {
+    if (!sheetCampaign) return
+    const id=await rpc('create_character',{p_campaign:sheetCampaign.id,
+      p_payload:{name:fields.get('name').trim(),scores:[8,8,8,8,8,8],level:1},p_import:false})
+    location.assign(editorLink(id))
   })
   $('character-confirm').onclick = () => void act($('character-confirm'),async () => {
     const campaign = sheetCampaign

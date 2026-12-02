@@ -7,7 +7,7 @@
   <title>Кампании</title>
   <link rel="stylesheet" href="./campaign.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script defer src="./campaign.js?v=nickname"></script>
+  <script defer src="./campaign.js?v=characters"></script>
 </head>
 <body>
 <main>
@@ -43,6 +43,14 @@
   <section id="account" hidden>
     <p id="email"></p>
     <p id="administrator" hidden>Администратор экосистемы</p>
+    <button id="show-users" type="button" hidden>Зарегистрированные пользователи</button>
+    <section id="users-panel" hidden>
+      <h2>Зарегистрированные пользователи</h2>
+      <ul id="registered-users"></ul>
+      <button id="users-prev" type="button">Назад</button>
+      <button id="users-next" type="button">Далее</button>
+      <button id="users-close" type="button">Закрыть список</button>
+    </section>
     <button id="logout" type="button">Выйти</button>
     <button id="legacy" type="button" hidden>Связать с аккаунтом VTT</button>
     <h2>Мои кампании</h2>
@@ -60,6 +68,10 @@
     <section id="characters" hidden>
       <h2 id="character-campaign"></h2>
       <ul id="character-list"></ul>
+      <form id="character-create">
+        <label>Имя нового персонажа <input name="name" maxlength="100" required></label>
+        <button>Создать облачный лист</button>
+      </form>
       <form id="character-import">
         <label>Лист Тарруса <input name="source" type="file" accept=".json,application/json" required></label>
         <button>Предпросмотр импорта</button>

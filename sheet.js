@@ -80,7 +80,7 @@ app.renderSheet = root => {
  '<footer class="wizard-controls row"><button type="button" id="wizard-back">Назад</button><span id="wizard-progress" aria-live="polite"></span><button type="button" id="wizard-next" class="wizard-primary">Далее</button></footer>'+
  field('Заметки, заклинания и способности',fields(area('slots','Заметки о ячейках'),area('notes','Связи, долги, клятвы'))+'<div class="row"><button data-action="json">Скачать JSON</button><button data-action="import">Загрузить JSON</button><button data-action="print">Печать / Сохранить в PDF</button><input type="file" id="json-file" accept=".json,application/json" hidden></div>',8)+'</div><aside id="wizard-summary" class="card wizard-summary" aria-label="Сводка персонажа"></aside></div></div>';
  const status=message=>{root.querySelector('#save-state').textContent=message};
- const save=()=>status(app.save()?'Автосохранение включено':'Хранилище недоступно. Скачайте JSON, чтобы сохранить изменения.');
+ const save=()=>{const saved=app.save();status(app.cloudSheet?.text()??(saved?'Автосохранение включено':'Хранилище недоступно. Скачайте JSON, чтобы сохранить изменения.'))};
  function stepTo(value,focus=false){
   s.step=Math.min(8,Math.max(0,Math.trunc(Number(value)||0)));
   checklist();
@@ -347,7 +347,7 @@ app.renderSheet = root => {
 
  }
  function refresh(){normalizePicks();writeStats();writeSkills();writeItems();numbers();checklist()}
- refresh();stepTo(s.step);save();
+ refresh();stepTo(s.step);save();app.cloudSheet?.decorate(root);
  root.oninput=e=>{
   const t=e.target,k=t.dataset.field;
   if(t.dataset.weight!==undefined){s.inventory[t.dataset.weight].weight=t.value===''?null:Math.max(0,Number(t.value)||0);numbers();save();return}
