@@ -6,7 +6,8 @@
   const roleNames = {owner:'Владелец',gm:'Мастер',assistant:'Помощник мастера',player:'Игрок',observer:'Наблюдатель',admin:'Администратор'}
   const canManage = role => ['owner','gm','admin'].includes(role)
   const message = text => { $('status').textContent = text }
-  const callbackUrl = new URL('./',location.href).href
+  const nicknameDomain = '@players.ambertrail.invalid'
+  const nicknamePattern = /^[a-zа-яё0-9][a-zа-яё0-9_-]{2,23}$/u
   let client, session, channel, recovery = false, selected = null, refreshId = 0, legacyEnabled = false
   let sheetCampaign, sheetChannel, sheetRead = 0, importDraft
 
@@ -18,7 +19,9 @@
   const rpc = (name, args) => value(client.rpc('tarrus_' + name, args))
   function explain(error) {
     if (error.code === '42501') return 'У этого аккаунта нет доступа к операции.'
-    if (error.code === 'invalid_credentials') return 'Проверьте адрес и пароль.'
+    if (error.code === 'invalid_credentials') return 'Проверьте логин и пароль.'
+    if (error.code === 'user_already_exists' || error.code === 'email_exists') return 'Такой логин уже занят. Выберите другой или войдите с вашим паролем.'
+    if (error.status === 429) return 'Слишком много попыток. Подождите и попробуйте снова.'
     if (error.code === 'email_not_confirmed') return 'Подтвердите адрес электронной почты.'
     if (error.code === '22023') return 'Проверьте параметры или срок действия приглашения.'
     if (error.code === '23514' || error.code === '23502') return 'Проверьте введённые данные.'
@@ -223,7 +226,9 @@
     $('recover').hidden = !recovery
     $('account').hidden = !session || recovery
     $('legacy').hidden = !legacyEnabled
-    $('email').textContent = session?.user.email ?? ''
+    const user = session?.user
+    $('email').textContent = user?.email?.endsWith(nicknameDomain)
+      ? user.user_metadata?.nickname ?? 'Игрок' : user?.email ?? ''
     if (oldUser !== session?.user.id || recovery) {
       refreshId++
       $('administrator').hidden = true
@@ -275,20 +280,27 @@
     } catch { message('Кампании недоступны. Проверьте настройки подключения.') }
   }
   bind('credentials', async (fields, mode) => {
-    const email = fields.get('email').trim()
+    const nickname = fields.get('nickname').trim().normalize('NFKC').toLowerCase()
+    if (!nicknamePattern.test(nickname)) {
+      message('Ник должен содержать от 3 до 24 символов. Используйте буквы, цифры, дефис или подчёркивание.')
+      return
+    }
+    const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nickname))
+    const email = Array.from(new Uint8Array(hash), byte=>byte.toString(16).padStart(2,'0')).join('') + nicknameDomain
     const password = fields.get('password')
-    if (mode === 'reset') {
-      await value(client.auth.resetPasswordForEmail(email,{redirectTo:callbackUrl}))
-      message('Если аккаунт существует, письмо для восстановления будет отправлено.')
-    } else if (mode === 'register') {
+    if (mode === 'register') {
       if (password.length < 10) { message('Пароль должен содержать минимум 10 символов.'); return }
-      const data = await value(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}}))
-      if (!data.session) message('Подтвердите адрес по ссылке из письма.')
+      const data = await value(client.auth.signUp({email,password,options:{data:{nickname}}}))
+      if (!data.session) message('Регистрация недоступна. Попробуйте позже.')
     } else {
       if (!password) { message('Введите пароль.'); return }
       await value(client.auth.signInWithPassword({email,password}))
     }
     $('credentials').elements.password.value = ''
+  })
+  bind('existing-account', async fields => {
+    await value(client.auth.signInWithPassword({email:fields.get('email').trim(),password:fields.get('password')}))
+    $('existing-account').reset()
   })
   bind('password', async fields => {
     await value(client.auth.updateUser({password:fields.get('password')}))
