@@ -18,6 +18,8 @@
   function explain(error) {
     if (error.code === '42501') return 'У этого аккаунта нет доступа к операции.'
     if (error.code === 'invalid_credentials') return 'Проверьте адрес и пароль.'
+    if (error.code === 'user_already_exists' || error.code === 'email_exists') return 'Аккаунт с этим адресом уже есть. Войдите с вашим паролем.'
+    if (error.status === 429) return 'Слишком много попыток. Подождите и попробуйте снова.'
     if (error.code === 'email_not_confirmed') return 'Подтвердите адрес электронной почты.'
     if (error.code === '22023') return 'Проверьте параметры или срок действия приглашения.'
     if (error.code === '23514' || error.code === '23502') return 'Проверьте введённые данные.'
@@ -184,10 +186,7 @@
   bind('credentials', async (fields, mode) => {
     const email = fields.get('email').trim()
     const password = fields.get('password')
-    if (mode === 'reset') {
-      await value(client.auth.resetPasswordForEmail(email,{redirectTo:callbackUrl}))
-      message('Если аккаунт существует, письмо для восстановления будет отправлено.')
-    } else if (mode === 'register') {
+    if (mode === 'register') {
       if (password.length < 10) { message('Пароль должен содержать минимум 10 символов.'); return }
       const data = await value(client.auth.signUp({email,password,options:{emailRedirectTo:callbackUrl}}))
       if (!data.session) message('Подтвердите адрес по ссылке из письма.')
