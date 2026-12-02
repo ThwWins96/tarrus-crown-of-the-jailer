@@ -262,7 +262,7 @@ function route(){
  const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
  document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
- nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('');
+ nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./campaigns/">Кампании</a>';
  if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');
  ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
  const catalogResults=main.querySelector('#catalog');

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Кампании</title>
+  <link rel="stylesheet" href="./campaign.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script defer src="./campaign.js"></script>
+</head>
+<body>
+<main>
+  <a href="../">← На главную</a>
+  <h1>Кампании</h1>
+  <p id="status" role="status" aria-live="polite">Подключение…</p>
+  <section id="auth" hidden>
+    <h2>Общий аккаунт</h2>
+    <form id="credentials">
+      <label>Электронная почта <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+      <label>Пароль <input name="password" type="password" autocomplete="current-password" maxlength="128"></label>
+      <div>
+        <button name="mode" value="login">Войти</button>
+        <button name="mode" value="register">Создать аккаунт</button>
+        <button name="mode" value="reset">Восстановить пароль</button>
+      </div>
+    </form>
+  </section>
+  <section id="recover" hidden>
+    <h2>Новый пароль</h2>
+    <form id="password">
+      <label>Пароль <input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+      <button>Сохранить пароль</button>
+    </form>
+  </section>
+  <section id="account" hidden>
+    <p id="email"></p>
+    <button id="logout" type="button">Выйти</button>
+    <button id="legacy" type="button" hidden>Связать с аккаунтом VTT</button>
+    <h2>Мои кампании</h2>
+    <p id="connection"></p>
+    <button id="reload" type="button">Обновить список</button>
+    <ul id="campaigns"></ul>
+    <form id="create">
+      <label>Название кампании <input name="name" maxlength="100" required></label>
+      <button>Создать кампанию</button>
+    </form>
+    <form id="join">
+      <label>Код приглашения <input name="code" maxlength="64" required></label>
+      <button>Вступить в кампанию</button>
+    </form>
+    <section id="management" hidden>
+      <h2 id="selected"></h2>
+      <form id="invite">
+        <label>Роль <select name="role"><option value="player">Игрок</option><option value="observer">Наблюдатель</option></select></label>
+        <label>Срок в часах <input type="number" name="hours" min="1" max="168" value="24" required></label>
+        <label>Допустимое число использований <input type="number" name="uses" min="1" max="25" value="1" required></label>
+        <button>Создать код</button>
+        <label id="invite-result" hidden>Код для передачи игроку <input id="code" readonly></label>
+      </form>
+      <ul id="roster"></ul>
+    </section>
+  </section>
+</main>
+</body>
+</html>
