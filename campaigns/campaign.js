@@ -12,6 +12,7 @@
   let sheetCampaign, sheetChannel, sheetRead = 0, importDraft
   let userPage = 0, usersRequest = 0
   let sheetChoices = []
+  let requestedCampaign = new URLSearchParams(location.search).get('campaign')
   const stamp = value => value ? new Date(value).toLocaleString('ru') : '—'
 
   async function value(result) {
@@ -87,6 +88,12 @@
           item.append(button)
         }
         $('campaigns').append(item)
+      }
+      const requested = campaigns.find(campaign=>campaign.id===requestedCampaign && canManage(campaign.role))
+      if(requested) {
+        requestedCampaign=null
+        await manage(requested)
+        $('management').scrollIntoView({block:'start'})
       }
       if (sheetCampaign) {
         const access = campaigns.find(campaign => campaign.id === sheetCampaign.id)
@@ -316,6 +323,11 @@
     selected = campaign
     $('selected').textContent = campaign.name
     $('management').hidden = false
+    const link=$('open-campaign-table'), launch=$('create-campaign-table')
+    link.hidden=legacyEnabled; launch.hidden=!legacyEnabled
+    const url=new URL('https://ambertrail.onrender.com/campaigns/')
+    url.searchParams.set('campaign',campaign.id)
+    link.href=url.href
     $('roster').replaceChildren()
     if (!['owner','admin'].includes(campaign.role)) return
     const rows = await rpc('campaign_roster', {p_campaign:campaign.id})
@@ -510,6 +522,18 @@
     if (response.status === 409) { message('Один из аккаунтов уже связан с другим аккаунтом.'); return }
     if (!response.ok) throw Error()
     message('Аккаунты связаны.')
+  })
+  $('create-campaign-table').onclick=()=>void act($('create-campaign-table'),async()=>{
+    if(!selected||!session)return
+    const response=await fetch('../api/ecosystem/campaigns/'+encodeURIComponent(selected.id)+'/room',{
+      method:'POST',headers:{Authorization:'Bearer '+session.access_token},
+    })
+    const data=await response.json()
+    if(!response.ok) {
+      message(typeof data.error==='string'?data.error:'Стол не удалось открыть.')
+      return
+    }
+    location.assign('../room/'+encodeURIComponent(data.id))
   })
   void start()
 })()

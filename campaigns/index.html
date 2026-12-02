@@ -7,7 +7,7 @@
   <title>Кампании</title>
   <link rel="stylesheet" href="./campaign.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script defer src="./campaign.js?v=visible-sheets"></script>
+  <script defer src="./campaign.js?v=campaign-table"></script>
 </head>
 <body>
 <main>
@@ -89,6 +89,8 @@
     </section>
     <section id="management" hidden>
       <h2 id="selected"></h2>
+      <a id="open-campaign-table" hidden>Создать или открыть стол кампании</a>
+      <button id="create-campaign-table" type="button" hidden>Создать или открыть стол кампании</button>
       <form id="invite">
         <label>Роль <select name="role"><option value="player">Игрок</option><option value="observer">Наблюдатель</option></select></label>
         <label>Срок в часах <input type="number" name="hours" min="1" max="168" value="24" required></label>
