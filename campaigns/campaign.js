@@ -1,9 +1,10 @@
 (() => {
   'use strict'
   /** @typedef {'owner'|'gm'|'assistant'|'player'|'observer'} CampaignRole */
-  /** @typedef {{id:string,name:string,role:CampaignRole}} Campaign */
+  /** @typedef {{id:string,name:string,role:CampaignRole|'admin'}} Campaign */
   const $ = id => document.getElementById(id)
-  const roleNames = {owner:'Владелец',gm:'Мастер',assistant:'Помощник мастера',player:'Игрок',observer:'Наблюдатель'}
+  const roleNames = {owner:'Владелец',gm:'Мастер',assistant:'Помощник мастера',player:'Игрок',observer:'Наблюдатель',admin:'Администратор'}
+  const canManage = role => ['owner','gm','admin'].includes(role)
   const message = text => { $('status').textContent = text }
   const callbackUrl = new URL('./',location.href).href
   let client, session, channel, recovery = false, selected = null, refreshId = 0, legacyEnabled = false
@@ -48,11 +49,13 @@
     if (!session || recovery) return
     const sequence = ++refreshId
     try {
-      const rows = await value(client.from('tarrus_campaign_members')
-        .select('role,campaign:tarrus_campaigns!inner(id,name)').order('joined_at'))
+      const admin = await rpc('is_admin')
+      const rows = admin ? await value(client.from('tarrus_campaigns').select('id,name').order('created_at'))
+        : await value(client.from('tarrus_campaign_members').select('role,campaign:tarrus_campaigns!inner(id,name)').order('joined_at'))
       if (sequence !== refreshId) return
+      $('administrator').hidden = !admin
       /** @type {Campaign[]} */
-      const campaigns = rows.map(row => ({...row.campaign,role:row.role}))
+      const campaigns = rows.map(row => admin ? {...row,role:'admin'} : {...row.campaign,role:row.role})
       $('campaigns').replaceChildren()
       if (!campaigns.length) {
         const item = document.createElement('li')
@@ -62,7 +65,7 @@
       for (const campaign of campaigns) {
         const item = document.createElement('li')
         item.textContent = campaign.name + ' · ' + roleNames[campaign.role] + ' '
-        if (['owner','gm'].includes(campaign.role)) {
+        if (canManage(campaign.role)) {
           const button = document.createElement('button')
           button.textContent = 'Управлять'
           button.addEventListener('click', () => void act(button, () => manage(campaign)))
@@ -72,7 +75,7 @@
       }
       if (selected) {
         const current = campaigns.find(campaign => campaign.id === selected.id)
-        if (!current || !['owner','gm'].includes(current.role)) clearManagement()
+        if (!current || !canManage(current.role)) clearManagement()
         else await manage(current)
       }
     } catch {
@@ -88,7 +91,7 @@
     $('selected').textContent = campaign.name
     $('management').hidden = false
     $('roster').replaceChildren()
-    if (campaign.role !== 'owner') return
+    if (!['owner','admin'].includes(campaign.role)) return
     const rows = await rpc('campaign_roster', {p_campaign:campaign.id})
     if (selected !== campaign) return
     for (const row of rows) {
@@ -98,7 +101,7 @@
         const select = document.createElement('select')
         select.setAttribute('aria-label', 'Роль участника ' + row.user_id)
         for (const [role, label] of Object.entries(roleNames)) {
-          if (role !== 'owner') select.add(new Option(label,role))
+          if (role !== 'owner' && role !== 'admin') select.add(new Option(label,role))
         }
         select.value = row.role
         const save = document.createElement('button')
@@ -133,6 +136,7 @@
     $('email').textContent = session?.user.email ?? ''
     if (oldUser !== session?.user.id || recovery) {
       refreshId++
+      $('administrator').hidden = true
       clearManagement()
       $('campaigns').replaceChildren()
       if (channel) void client.removeChannel(channel)
