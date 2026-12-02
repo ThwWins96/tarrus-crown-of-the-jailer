@@ -7,7 +7,7 @@
   <title>Кампании</title>
   <link rel="stylesheet" href="./campaign.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-  <script defer src="./campaign.js"></script>
+  <script defer src="./campaign.js?v=nickname"></script>
 </head>
 <body>
 <main>
@@ -17,13 +17,21 @@
   <section id="auth" hidden>
     <h2>Общий аккаунт</h2>
     <form id="credentials">
-      <label>Электронная почта <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-      <label>Пароль <input name="password" type="password" autocomplete="current-password" maxlength="128"></label>
+      <label>Ник <input name="nickname" autocomplete="username" maxlength="24" required></label>
+      <label>Пароль <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
       <div>
         <button name="mode" value="login">Войти</button>
         <button name="mode" value="register">Создать аккаунт</button>
       </div>
     </form>
+    <details>
+      <summary>Вход в существующий аккаунт по почте</summary>
+      <form id="existing-account">
+        <label>Электронная почта <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Пароль <input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <button>Войти в существующий аккаунт</button>
+      </form>
+    </details>
   </section>
   <section id="recover" hidden>
     <h2>Новый пароль</h2>
