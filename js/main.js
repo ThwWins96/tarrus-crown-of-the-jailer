@@ -1,6 +1,6 @@
 (() => {
 const app=TarrusApp, main=document.querySelector('#main'), nav=document.querySelector('#nav');
-const pages={world:'Хроники и космология',atlas:'Атлас',races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
+const pages={world:'Хроники и космология',atlas:'Атлас','world-map':'Карта мира',races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const passages=[...app.atlas,...app.races,...app.religions];
 const religions = () => app.religions.map(p=>card(p)).join('');
@@ -259,7 +259,8 @@ function freeRoll(formula){
 diceDialog.querySelectorAll('[data-free-die]').forEach(button=>button.onclick=()=>freeRoll('1d'+button.dataset.freeDie));
 diceDialog.querySelector('#free-dice-form').onsubmit=e=>{e.preventDefault();freeRoll(e.target.elements.formula.value.trim())};
 function route(){
- const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
+ app.disposeWorldMap?.();
+ const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':hash==='ostmark-map'||Object.hasOwn(pages,hash)?hash:'world';
  document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./campaigns/">Кампании</a>';
@@ -271,7 +272,7 @@ function route(){
   back.href='./campaigns/';back.textContent='К кампаниям';
   main.append(status,back);
  }else{
-  ({seal:secretPage,world,atlas:()=>catalog(false),races:()=>catalog(true),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
+  ({seal:secretPage,world,atlas:()=>catalog(false),'world-map':()=>app.renderWorldMap(main,page),'ostmark-map':()=>app.renderWorldMap(main,page),races:()=>catalog(true),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
  }
  const catalogResults=main.querySelector('#catalog');
  const mechanicsResults=main.querySelector('.mechanics-grid');
