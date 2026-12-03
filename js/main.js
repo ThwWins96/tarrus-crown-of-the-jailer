@@ -1,6 +1,7 @@
 (() => {
 const app=TarrusApp, main=document.querySelector('#main'), nav=document.querySelector('#nav');
-const pages={world:'Хроники и космология',atlas:'Атлас','world-map':'Карта мира',races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
+const worldMapEnabled=false;
+const pages={world:'Хроники и космология',atlas:'Атлас',...(worldMapEnabled?{'world-map':'Карта мира'}:{}),races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const passages=[...app.atlas,...app.races,...app.religions];
 const religions = () => app.religions.map(p=>card(p)).join('');
@@ -260,7 +261,11 @@ diceDialog.querySelectorAll('[data-free-die]').forEach(button=>button.onclick=()
 diceDialog.querySelector('#free-dice-form').onsubmit=e=>{e.preventDefault();freeRoll(e.target.elements.formula.value.trim())};
 function route(){
  app.disposeWorldMap?.();
- const hash=location.hash.slice(1), page=hash==='seal'&&sealComplete()?'seal':hash==='ostmark-map'||Object.hasOwn(pages,hash)?hash:'world';
+ const hash=location.hash.slice(1);
+ const mapRoute=hash==='world-map'||hash==='ostmark-map';
+ if(mapRoute&&!worldMapEnabled)history.replaceState(history.state,'','#atlas');
+ const page=mapRoute?(worldMapEnabled?hash:'atlas')
+  :hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
  document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./campaigns/">Кампании</a>';
