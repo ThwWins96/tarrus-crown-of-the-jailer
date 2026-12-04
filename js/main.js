@@ -44,15 +44,21 @@ const paragraphs=p=>p.details.filter(d=>typeof p.id!=='number'||!/^Черты:/.
 const card=(p,more='')=>'<article class="card" data-atlas-tile="'+esc(p.continent||p.type||'')+'">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'')+more+'</article>';
 const select=(choices,chosen)=>choices.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(chosen)?' selected':'')+'>'+esc(label)+'</option>').join('');
 Object.assign(app,{esc,heading,select});
+function apostleEmblem(p){
+ if(!p.cross)return '';
+ const motifs={sword:'M32 12V52M20 29H44M26 48L32 55L38 48',scales:'M32 12V52M16 22H48M20 22L13 36H27L20 22M44 22L37 36H51L44 22',gate:'M15 51V28Q32 9 49 28V51M24 51V29M40 51V29M32 16V54',life:'M32 15V52M16 32H48M22 24Q32 12 42 24Q53 34 32 49Q11 34 22 24',eye:'M12 32Q32 12 52 32Q32 52 12 32M32 22A10 10 0 1 0 32 42A10 10 0 1 0 32 22',compass:'M32 9L39 25L55 32L39 39L32 55L25 39L9 32L25 25Z',bell:'M19 42H45L40 35V25Q40 16 32 16Q24 16 24 25V35ZM27 47Q32 53 37 47M32 12V16',oath:'M18 16H46V49H18ZM23 23H41M23 30H41M23 37H35M32 43L37 48L32 53L27 48Z',book:'M13 19Q25 15 32 24Q39 15 51 19V47Q39 43 32 51Q25 43 13 47ZM32 24V51M18 26L27 29M37 29L46 26',lamp:'M32 12V20M24 20H40L46 42H18ZM20 42H44M26 47H38M32 25L37 35H27Z',moon:'M41 15A21 21 0 1 0 45 48A17 17 0 0 1 41 15ZM32 24V43M24 33H40',flame:'M33 12Q50 31 43 43Q39 53 32 53Q18 53 18 38Q18 29 27 22Q26 35 32 38Q38 29 33 12Z'};
+ const shape=motifs[p.cross.symbol]||motifs.oath;
+ return '<figure class="apostle-emblem" style="--cross-accent:'+esc(p.cross.color)+'"><svg viewBox="0 0 64 64" width="88" height="88" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" opacity=".45"/><path d="M32 5V59M5 32H59" stroke="currentColor" opacity=".27" stroke-width="4"/><path d="'+shape+'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><figcaption><strong>'+esc(p.cross.name)+'</strong><small>Условный символ · '+esc(p.cross.patron)+'</small></figcaption></figure>';
+}
 function historyBody(p){
  const base=typeof p.id==='number'?p.details.filter(d=>!/^Черты:/.test(d)):p.details;
  const section=(name,body)=>'<section class="history-section"><h3>'+esc(name)+'</h3><p>'+linked(body)+'</p></section>';
- return '<div class="history-article-body">'+(typeof p.id==='number'?'<p>'+linked(base[0]||'')+'</p>':base.map(d=>'<p>'+linked(d)+'</p>').join(''))+
+ return '<div class="history-article-body">'+apostleEmblem(p)+(typeof p.id==='number'?'<p>'+linked(base[0]||'')+'</p>':base.map(d=>'<p>'+linked(d)+'</p>').join(''))+
  (p.sections||[]).map(([n,t])=>section(n,t)).join('')+
  (typeof p.id==='number'?'<section class="history-section"><h3>Игровые особенности</h3>'+base.slice(1).map(t=>'<p>'+linked(t)+'</p>').join('')+powers(p)+'<button type="button" data-race="'+p.id+'">Выбрать в конструкторе</button></section>':'')+'</div>';
 }
 function historyPage(initialCategory='',initialArticle=''){
- const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Священные писания','Магия','Фракции'];
+ const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Столпы','Ордена','Апостолы','Священные писания','Магия','Фракции'];
  const regions=['Вальден','Скагерра','Аскалон','Морвейн'];
  const opts=(a)=>a.map(x=>[x,x]);
  const records=passages.map((p,i)=>({...p,i}));

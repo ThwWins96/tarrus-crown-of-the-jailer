@@ -298,7 +298,18 @@ app.renderSheet = root => {
   const religion=app.religions.find(x=>x.name===s.faith);
   s.coins.forEach((amount,i)=>{root.querySelector('[data-wallet="'+i+'"]').textContent=amount});
   root.querySelector('#estate-note').innerHTML=estate?'<p><strong>Грамотность</strong> · '+esc(literacyLabel(estate))+'</p><p>'+esc(estate.weaponLaw)+'</p><p>'+esc(estate.socialText)+'</p><p>Стартовый кошель · '+estate.silver+' сг</p>':'';
-  root.querySelector('#faith-note').textContent=religion?.details.join(' · ')||'';
+  const faithNote=root.querySelector('#faith-note');
+  faithNote.textContent=religion?.details.join(' · ')||'';
+  if(religion){
+   const loreLink=document.createElement('a');
+   loreLink.href='#history?category='+encodeURIComponent('Религии')+'&article='+encodeURIComponent(religion.name);
+   loreLink.textContent='Подробнее о вере';
+   faithNote.append(document.createElement('br'),loreLink);
+   if(religion.name==='Церковь Неугасимого Света'||religion.name==='Церковь Первоначального Завета'){
+    const apostleLink=document.createElement('a');apostleLink.href='#history?category='+encodeURIComponent('Апостолы')+'&article='+encodeURIComponent('Апостольское посвящение');apostleLink.textContent='Путь к апостольскому посвящению';
+    faithNote.append(document.createElement('br'),apostleLink,document.createTextNode(' — крест и благословение получают в ходе кампании, а не при выборе веры.'));
+   }
+  }
   const identity=[ancestry.name,s.className,'уровень '+s.level].join(' · ');
   const metrics=[['Хиты',d.hp??'—'],['КД',d.ac],['Шок',Math.floor((d.hp||0)/2)]];
   const metricCards='<dl class="wizard-metrics">'+metrics.map(([key,val])=>'<div><dt>'+key+'</dt><dd>'+val+'</dd></div>').join('')+'</dl>';

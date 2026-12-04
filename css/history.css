@@ -87,3 +87,6 @@
     }
   }
 }
+
+/* Apostle signs are illustrative and inherit readable article text. */
+.apostle-emblem{display:flex;align-items:center;gap:1rem;margin:.7rem 0 1.4rem;padding:1rem;border:var(--border-iron);border-radius:var(--radius);background:var(--bg-elevated);color:var(--text-primary)}.apostle-emblem svg{flex:0 0 88px;color:var(--cross-accent)}.apostle-emblem figcaption{display:grid;gap:.3rem;min-width:0;overflow-wrap:anywhere}.apostle-emblem strong{font-size:1.05rem;color:var(--text-primary)}.apostle-emblem small{color:var(--text-muted)}@media(max-width:400px){.apostle-emblem{padding:.75rem;gap:.6rem}.apostle-emblem svg{width:64px;height:64px;flex-basis:64px}}
