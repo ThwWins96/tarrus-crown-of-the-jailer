@@ -61,12 +61,15 @@ function historyPage(initialCategory='',initialArticle=''){
  const short=p=>(p.details?.[0]||'').replace(/\[\[([^\]]+)\]\]/g,(_,s)=>s.split('|').pop());
  const validCategory=categories.includes(initialCategory)?initialCategory:'';
  main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
- '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву</label><input id="history-search" type="search" placeholder="Название или слово из статьи…" autocomplete="off">'+
+ '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву</label><input id="history-search" type="search" placeholder="Название или слово" autocomplete="off">'+
  '<div class="history-filters"><label>Категория<select id="history-category">'+select([['','Все категории'],...opts(categories)],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label></div>'+
  '<button type="button" id="history-reset">Сбросить фильтры</button><div class="history-categories" aria-label="Быстрые категории"></div></aside>'+
  '<div class="history-workspace"><div class="history-results"><p id="matches" class="muted" aria-live="polite"></p><div id="history-list" class="history-list" role="list"></div></div><article class="history-reader" id="history-reader" aria-labelledby="history-title" tabindex="-1"><p class="muted">Выберите статью в каталоге.</p><h2 id="history-title">История Тарруса</h2></article></div></section>'+
  '<details class="history-observatory hero"><summary>Наблюдение за небом Тарруса</summary><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева и Кровавая Искра"></canvas><div class="sky-controls"><label>Дни до зимнего солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></details>';
  const q=main.querySelector('#history-search'),category=main.querySelector('#history-category'),region=main.querySelector('#history-region'),sort=main.querySelector('#history-sort'),list=main.querySelector('#history-list'),reader=main.querySelector('#history-reader');
+ const shell=main.querySelector('.history-shell');
+ const results=main.querySelector('.history-results');
+ const mobileReader=matchMedia('(max-width: 740px)');
  let selected=aliases.get(initialArticle),shown=[];
  const wordCount=p=>[...p.details,...(p.sections||[]).map(s=>s.join(' '))].join(' ').trim().split(/\s+/).length;
  function categoryButtons(){
@@ -76,8 +79,13 @@ function historyPage(initialCategory='',initialArticle=''){
   const p=records[id];if(!p)return;
   selected=id;
   list.querySelectorAll('[data-history-id]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.historyId)===id)));
-  reader.innerHTML='<button type="button" class="history-back" id="history-back">← К списку</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.name)+'</h2>'+historyBody(p);
-  reader.querySelector('#history-back').onclick=()=>{main.querySelector('.history-results').scrollIntoView({block:'start'});list.querySelector('[aria-current=true]')?.focus({preventScroll:true})};
+  reader.innerHTML='<button type="button" class="history-back" id="history-back">← К результатам</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.name)+'</h2>'+historyBody(p);
+  reader.querySelector('#history-back').onclick=()=>{
+   delete shell.dataset.reader;
+   results.scrollIntoView({block:'start'});
+   list.querySelector('[aria-current=true]')?.focus({preventScroll:true});
+  };
+  if(scroll&&mobileReader.matches)shell.dataset.reader='open';
   if(scroll){reader.scrollIntoView({block:'start',behavior:'auto'});reader.focus({preventScroll:true})}
  }
  function draw(){
@@ -97,6 +105,7 @@ function historyPage(initialCategory='',initialArticle=''){
  reader.addEventListener('click',e=>{const b=e.target.closest('[data-wiki]');if(!b)return;const id=Number(b.dataset.wiki);if(!records[id])return;e.stopPropagation();if(!shown.some(p=>p.i===id)){q.value=region.value=category.value='';selected=id;draw()}display(id,matchMedia('(max-width: 850px)').matches)});
  const days=main.querySelector('#days'),sky=main.querySelector('#sky');
  const drawSky=()=>{main.querySelector('#days-count').textContent=days.value;app.drawSky?.(sky,Number(days.value))};days.oninput=drawSky;drawSky();draw();
+ if(initialArticle&&selected===aliases.get(initialArticle)&&mobileReader.matches)shell.dataset.reader='open';
 }
 function referenceLayout(results, ...controls){
  const browser=document.createElement('div');
@@ -263,27 +272,37 @@ function placeRelic(page){
  else (anchor||main).append(badge);
 }
 
-const defaultTheme='star-atlas';const themes=[['ember','Пепел и золото'],['moon','Серебряная ночь'],['verdant','Туманные земли'],['star-atlas','Звёздный атлас']];
+const mast=document.querySelector('.mast');
 const toolbar=document.createElement('div');
 toolbar.className='site-tools row';
-toolbar.innerHTML='<label>Тема<select aria-label="Тема сайта">'+select(themes,defaultTheme)+'</select></label><button type="button">Кубики</button>';
-document.querySelector('.mast').append(toolbar);
+toolbar.innerHTML='<label>Тема<select aria-label="Тема сайта">'+select(TarrusTheme.themes,document.body.dataset.theme)+'</select></label><button type="button">Кубики</button>';
+mast.append(toolbar);
 const themePicker=toolbar.querySelector('select');
-try{themePicker.value=localStorage.getItem('tarrus.theme')||defaultTheme}catch{}
-if(!themePicker.value)themePicker.value=defaultTheme;
-function applyTheme(){
- document.body.dataset.theme=themePicker.value;
- if(themePicker.value==='star-atlas'){
-  for(const [name,file] of [['art','theme-star-atlas.png'],['tiles','theme-star-tiles.png']]){
-   document.body.style.setProperty('--star-atlas-'+name,'url("'+new URL(file,document.baseURI).href+'")');
-  }
- }else{
-  document.body.style.removeProperty('--star-atlas-art');
-  document.body.style.removeProperty('--star-atlas-tiles');
- }
+const menuButton=document.createElement('button');
+menuButton.type='button';
+menuButton.className='site-menu-toggle';
+menuButton.textContent='Меню';
+menuButton.setAttribute('aria-controls','nav');
+nav.before(menuButton);
+function setMenu(open){
+ mast.classList.toggle('menu-open',open);
+ menuButton.setAttribute('aria-expanded',String(open));
 }
-applyTheme();
-themePicker.onchange=()=>{applyTheme();try{localStorage.setItem('tarrus.theme',themePicker.value)}catch{}};
+setMenu(false);
+menuButton.onclick=()=>setMenu(menuButton.getAttribute('aria-expanded')==='false');
+mast.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menuButton.getAttribute('aria-expanded')==='true'){
+  setMenu(false);
+  menuButton.focus();
+ }
+});
+nav.addEventListener('click',e=>{
+ if(e.target.closest('a'))setMenu(false);
+});
+themePicker.onchange=()=>{
+ TarrusTheme.apply(themePicker.value,true);
+ if(menuButton.offsetWidth)setMenu(true);
+};
 const diceDialog=document.createElement('dialog');
 diceDialog.className='relic-dialog';
 diceDialog.setAttribute('aria-labelledby','free-dice-title');
