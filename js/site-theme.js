@@ -14,6 +14,8 @@
   function apply(value, persist = false) {
     const theme = themes.some(([id]) => id === value) ? value : defaultTheme;
     document.body.dataset.theme = theme;
+    const forgeTheme = document.querySelector('#forge-theme');
+    if (forgeTheme) forgeTheme.value = theme;
     if (persist) {
       try { localStorage.setItem(storageKey, theme); } catch {}
     }

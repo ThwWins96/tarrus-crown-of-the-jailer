@@ -5,7 +5,7 @@ const kinds={item:'Предмет',weapon:'Оружие',armor:'Броня',shie
 const steps=['Памятка новичка','Народ','Сословие и ремесло','Класс и магия','Характеристики','Навыки и языки','Снаряжение и вес','Вера и секрет','Лист персонажа'];
 const seals=[["Корона на червлени","#781e28","M23 32l11 7 6-13 6 13 11-7-5 19H28z M28 56h24"],["Серебряный месяц","#243754","M49 22a19 19 0 1 0 9 32 21 21 0 0 1-9-32z M58 22v12m-6-6h12"],["Башня пограничья","#283c36","M27 57V35h-4V24h8v7h5v-7h8v7h5v-7h8v11h-4v22z M37 57V45q3-6 6 0v12"],["Золотой шеврон","#643820","M20 51l20-23 20 23-6 5-14-16-14 16z M40 19v7m-4-4h8"],["Дубовый лист","#304b35","M29 57c10-7 6-14 4-18-3-5 1-10 6-7-2-8 5-12 9-6 6-3 10 2 7 7 6 5 2 12-5 10 2 8-5 11-11 7 M29 57l19-21"],["Сокол на лазури","#324363","M40 33 18 23l8 15 9 4-6 8 9-2 2 10 3-10 8 2-5-8 9-4 7-15-22 10z"],["Солнце на пурпуре","#52304f","M40 20v8m0 26v8M19 41h8m26 0h8M25 26l6 6m18 18 6 6m0-30-6 6M31 50l-6 6 M40 30a11 11 0 1 0 0 22 11 11 0 0 0 0-22z"],["Ключ на черни","#292728","M40 24a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M40 44v17m0-4h10m-10-6h7"]];
 app.renderSheet = root => {
- const {esc,heading,select}=app,s=app.sheet;
+ const {esc,select}=app,s=app.sheet;
  let continent='', replacingKit=false;
  const oldKitItems=new Set();
  const choices=values=>values.map(x=>[x,x]);
@@ -65,8 +65,8 @@ app.renderSheet = root => {
  const remaining=(rank,total)=>Math.max(0,total-Math.min(total,Math.max(0,Math.trunc(Number(s.spentSlots[slotKey(rank)])||0))));
  const portrait=/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s.portrait)?'<img class="portrait" src="'+esc(s.portrait)+'" alt="Портрет персонажа">':emblem(Number(s.portrait)||0);
  const gear='<div class="row"><label>Каталог<select id="gear">'+select(app.equipment.filter(item=>!item.service).map(i=>[i.id,i.name+' · '+i.price+' сг · '+i.weight.toLocaleString('ru-RU')+' фн.']),0)+'</select></label><button data-action="add">Добавить из каталога</button></div><div class="row"><label>Готовый набор<select id="gear-bundle"><option value="0">Дорожные припасы</option><option value="1">Лучник</option><option value="2">Метатель</option></select></label><button data-action="add-bundle">Добавить набор в инвентарь</button></div><details><summary>Создать свой предмет / оружие</summary><div class="gm-notice"><strong>Сначала спросите мастера.</strong> Добавляйте свой предмет или оружие только после того, как мастер одобрит его свойства, вес и цену.</div><form id="new-item" class="stack">'+fields('<label>Название<input name="name" required></label>','<label>Тип<select name="kind">'+select(Object.entries(kinds),'item')+'</select></label>','<label>Урон<input name="damage" placeholder="1d8"></label>','<label>Характеристика оружия<select name="attackAbility"><option value="">Автоматически</option><option value="strength">Сила</option><option value="dexterity">Ловкость</option><option value="finesse">Фехтовальное</option></select></label>','<label>КБ<input name="ac" type="number" min="0"></label>','<label>Вес (фунты)<input name="weight" type="number" min="0" step="any"></label>','<label>Цена (сг)<input name="price" type="number" min="0" step="any"></label>','<label>Категория брони<select name="armor">'+select([['light','Лёгкая'],['medium','Средняя'],['heavy','Тяжёлая']],'light')+'</select></label>','<label>Требование Силы<input name="strength" type="number" min="0"></label>','<label>Тип боеприпасов<input name="ammo" placeholder="Стрелы или болты"></label>','<label>Свойства<input name="properties"></label>','<label>Описание<textarea name="description"></textarea></label>')+'<button>Добавить предмет</button></form></details><div id="items" class="stack"></div>';
- root.innerHTML='<div class="wizard">'+heading('Кузница персонажа','Корона Тюремщика · Таррус')+'<div class="row wizard-tools"><label>Сохранённый персонаж<select id="slot">'+select(Array.from({length:5},(_,i)=>[i,'Слот '+(i+1)]),app.slot)+'</select></label><p id="save-state" class="muted" aria-live="polite"></p></div><nav class="wizard-tabs" aria-label="Шаги конструктора">'+steps.map((title,i)=>'<button type="button" data-step="'+i+'">'+(i?'<span class="step-prefix">'+i+'. </span>':'')+title+'</button>').join('')+'</nav><div class="wizard-workspace"><div class="sheet"><aside id="step-checklist" class="card" aria-live="polite"></aside><div id="level-toast" class="level-toast" role="status" hidden></div>'+
- field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Справа видна сводка, а на последнем шаге появится лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
+ root.innerHTML='<div class="wizard">'+'<section class="forge-hero"><div><h1>Кузница персонажа</h1><p>Корона Тюремщика · Таррус</p></div></section>'+'<details class="forge-settings"'+(matchMedia('(min-width: 861px)').matches?' open':'')+'><summary>Тема, слот и оформление</summary><div class="row wizard-tools"><label>Тема Кузницы<select id="forge-theme">'+select(TarrusTheme.themes,document.body.dataset.theme)+'</select></label><label>Сохранённый персонаж<select id="slot">'+select(Array.from({length:5},(_,i)=>[i,'Слот '+(i+1)]),app.slot)+'</select></label><p id="save-state" class="muted" aria-live="polite"></p></div></details><nav class="wizard-tabs" aria-label="Шаги конструктора">'+steps.map((title,i)=>'<button type="button" data-step="'+i+'">'+(i?'<span class="step-prefix">'+i+'. </span>':'')+title+'</button>').join('')+'</nav><div class="forge-mobile"><label>Этап создания<select id="forge-step">'+select(steps.map((title,i)=>[i,i?i+'. '+title:title]),s.step)+'</select></label><button type="button" id="forge-summary-toggle" aria-expanded="false" aria-controls="wizard-summary" aria-label="Сводка персонажа">Сводка</button></div><div class="wizard-workspace"><div class="sheet"><aside id="step-checklist" class="card" aria-live="polite"></aside><div id="level-toast" class="level-toast" role="status" hidden></div>'+
+ field('Памятка новичка','<h2>Создай героя Тарруса</h2><p>Выбери народ, ремесло и класс, распредели характеристики и собери снаряжение. Сводка обновляется после каждого выбора. На последнем шаге проверьте героя и откройте лист для игры и печати.</p><div class="row"><button type="button" data-step="1" class="wizard-primary">Начать создание</button><a class="cta" href="#races">Энциклопедия народов</a></div>',0)+
  field('Народы четырёх материков','<h2>Выберите происхождение и народ</h2><div id="race-cards"></div><div id="ancestry"></div>',1)+
  field('Шаг 2А · Юридический статус','<h2>Выберите сословие Тарруса</h2><div id="estate-cards"></div><div id="estate-note"></div>',2)+field('Шаг 2Б · Жизненный опыт','<h2>Выберите предысторию</h2><div id="background-cards"></div><p id="background-note" hidden></p>',2)+
  field('Боевая роль и закон','<h2>Выберите класс и архетип</h2>'+dropdown('lawPlace','Государство',app.atlas.filter(x=>x.type==='Государства').map(x=>[x.name,x.name]))+'<div id="class-cards"></div><div id="fighting-style"></div><div id="class-law"></div>'+'<div id="arcane-subclass"></div><p id="proficiency"></p><p id="class-note" class="muted"></p><div id="spell-slots"></div>'+area('abilities','Способности класса и заклинания'),3)+
@@ -74,6 +74,7 @@ app.renderSheet = root => {
  field('Шаг 5А · Навыки и спасброски','<div id="skills" class="table-wrap"></div>',5)+field('Шаг 5Б · Речь и письменность','<h2>Языки Тарруса и грамотность</h2><div id="language-panel"></div>',5)+field('Шаг 5В · Приземлённые черты','<h2>Особая черта</h2><div id="feat-cards"></div><div id="feat-note"></div>',5)+
  field('Снаряжение, кошель и перегруз','<div id="kit-cards"></div><div class="folio">'+fields(...['Серебряные гроши','Золотые кроны','Медные пфенниги'].map((name,i)=>'<div class="folio wallet-amount"><strong>'+name+'</strong><output data-wallet="'+i+'">'+s.coins[i]+'</output></div>'))+'<p id="funds"></p><div id="load"></div></div><h3>Инвентарь и лавка</h3>'+gear,6)+
  field('Вера и секрет','<div id="faith-cards"></div>'+fields(input('motivation','Мировоззрение / мотивация'),input('goal','Личная цель'))+'<p id="faith-note" class="muted"></p><details><summary>Личный секрет</summary>'+area('secret','Что скрывает персонаж')+'<button data-action="secret" type="button">Случайный секрет</button></details>',7)+
+ '<section data-wizard-panel="8" id="forge-readiness" class="card" aria-labelledby="forge-readiness-title"><h2 id="forge-readiness-title">Проверка перед игрой</h2><div id="forge-review"></div></section>'+
  field('Уровень персонажа','<div id="level-progress"></div>',8)+
  field('Личность и портрет',fields(input('name','Имя'),input('gender','Пол'),input('age','Возраст'))+'<div class="row">'+portrait+label('Встроенный герб','<select id="emblem">'+select(seals.map(([name],i)=>[i,name]),s.portrait)+'</select>')+label('Загрузить портрет','<input id="portrait-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">')+'</div>',8)+
  '<section data-wizard-panel="8" id="wizard-parchment" class="wizard-parchment"></section>'+
@@ -84,6 +85,8 @@ app.renderSheet = root => {
  function stepTo(value,focus=false){
   s.step=Math.min(8,Math.max(0,Math.trunc(Number(value)||0)));
   checklist();
+  root.querySelector('#forge-step').value=s.step;
+  root.querySelector('.wizard').dataset.forgeStep=s.step;
   for(const panel of root.querySelectorAll('[data-wizard-panel]'))panel.hidden=Number(panel.dataset.wizardPanel)!==s.step;
   for(const button of root.querySelectorAll('.wizard-tabs [data-step]')){
    if(Number(button.dataset.step)===s.step)button.setAttribute('aria-current','step');
@@ -92,9 +95,16 @@ app.renderSheet = root => {
   const back=root.querySelector('#wizard-back'),next=root.querySelector('#wizard-next');
   back.hidden=s.step===0;next.hidden=s.step===8;
   back.dataset.step=s.step-1;next.dataset.step=s.step+1;
-  next.textContent=s.step===7?'Сформировать лист':'Далее';
+  next.textContent=s.step===7?'Проверить и открыть лист':s.step===0?'Начать создание':'Далее';
   root.querySelector('#wizard-progress').textContent=s.step?'Шаг '+s.step+' из 8':'Памятка новичка';
-  if(focus){root.querySelector('.wizard-tabs [aria-current="step"]').focus();root.querySelector('.wizard-tabs').scrollIntoView({block:'nearest'});save()}
+  if(focus){
+   const panel=root.querySelector('[data-wizard-panel="'+s.step+'"]');
+   const title=panel.querySelector('h2,legend') || panel;
+   title.tabIndex=-1;
+   title.focus({preventScroll:true});
+   title.scrollIntoView({block:'start'});
+   save();
+  }
  }
  let toastTimer;
  function notify(text){
@@ -123,8 +133,12 @@ app.renderSheet = root => {
    [['Выбрать стартовый комплект или указать своё снаряжение',s.kitApplied||s.inventory.some(i=>i.qty>0)]],
    [['Выбрать веру',Boolean(s.faith)],['Указать цель или мотивацию',Boolean(s.goal.trim()||s.motivation.trim())]],
    [['Указать имя',Boolean(s.name.trim())],['Указать пол',Boolean(s.gender.trim())],['Указать возраст',Boolean(s.age.trim())],...reviewLevels().filter(level=>!s.levelNotes[level]).map(level=>['Проверить умения и заклинания за '+level+'-й уровень',Boolean(s.levelNotes[level])]),...improvements().map(level=>['Распределить два повышения характеристик за '+level+'-й уровень',s.levelChoices[level]?.filter(i=>Number.isInteger(i)&&i>=0).length===2])]
-  ][s.step]||[];
-  const pending=checks.filter(([,done])=>!done);
+  ];
+  const pending=(checks[s.step]||[]).filter(([,done])=>!done);
+  const review=root.querySelector('#forge-review');
+  const items=checks.slice(1).flatMap((group,i)=>group.filter(([,done])=>!done).map(([text])=>({text,step:i+1})));
+  const markup=items.length?'<p>Осталось проверить: '+items.length+'. Лист доступен как черновик.</p><ul>'+items.map(({text,step})=>'<li><button type="button" data-step="'+step+'">'+esc(text)+'</button></li>').join('')+'</ul>':'<p>Пункты конструктора заполнены. Проверьте детали листа перед сессией.</p>';
+  if(review.innerHTML!==markup)review.innerHTML=markup;
   root.querySelector('#step-checklist').hidden=!pending.length;
   root.querySelector('#step-checklist').innerHTML='<strong>Чек-лист шага</strong><ul>'+pending.map(([text,done])=>'<li class="'+(done?'done':'pending')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span> '+esc(text)+'<span class="check-status">'+(done?'Готово':'К заполнению')+'</span></li>').join('')+'</ul>';
  }
@@ -371,6 +385,13 @@ app.renderSheet = root => {
  root.onchange=async e=>{
   if(e.target.form?.id=== 'hp-delta')return;
   const t=e.target,k=t.dataset.field;
+  if(t.id==='forge-step'){stepTo(t.value,true);return}
+  if(t.id==='forge-theme'){
+   const siteTheme=document.querySelector('.mast select[aria-label="Тема сайта"]');
+   if(siteTheme){siteTheme.value=t.value;siteTheme.dispatchEvent(new Event('change',{bubbles:true}))}
+   else TarrusTheme.apply(t.value,true);
+   return;
+  }
   if(t.id==='slot'){app.switchSlot(+t.value);app.renderSheet(root);return}
   if(t.id==='emblem'){s.portrait=t.value;app.renderSheet(root);return}
   if(t.id==='portrait-file'||t.id==='json-file'){
@@ -447,6 +468,13 @@ app.renderSheet = root => {
   s.inventory.push(i);e.target.reset();writeItems();numbers();save();
  };
  root.onclick=e=>{
+  if(e.target.closest('#forge-summary-toggle')){
+   const toggle=root.querySelector('#forge-summary-toggle');
+   const isOpen=toggle.getAttribute('aria-expanded')==='true';
+   toggle.setAttribute('aria-expanded',String(!isOpen));
+   root.querySelector('.wizard').classList.toggle('forge-summary-open',!isOpen);
+   return;
+  }
   const slotButton=e.target.closest('[data-slot-rank]');
   if(slotButton){
    const rank=Number(slotButton.dataset.slotRank), delta=Number(slotButton.dataset.slotChange), total=slotCounts()[rank-1];
