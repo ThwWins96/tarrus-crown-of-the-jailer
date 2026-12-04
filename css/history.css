@@ -5,3 +5,85 @@
 @media(max-width:1100px){.history-shell{grid-template-columns:minmax(11rem,14rem) minmax(0,1fr)}.history-workspace{grid-template-columns:minmax(0,1fr)}.history-results{max-height:45vh}.history-back{display:inline-flex;margin:0 0 1rem}}
 @media(max-width:740px){.history-shell{grid-template-columns:minmax(0,1fr)}.history-sidebar{position:static;gap:.5rem}.history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.history-filters label:last-child{grid-column:1/-1}.history-categories{display:flex;overflow-x:auto;gap:.4rem;padding-bottom:.2rem}.history-categories button{flex:0 0 auto;white-space:nowrap;border:var(--border-iron);gap:.6rem}.history-results{max-height:45vh}.history-reader .race-lore{grid-template-columns:minmax(0,1fr)}.history-intro{gap:.5rem}.history-total strong{font-size:1.65rem}.history-observatory{overflow:hidden}}
 .history-entry:focus-visible,.history-categories button:focus-visible,.history-reader:focus-visible{outline:2px solid var(--accent-gold);outline-offset:2px}
+
+/* Keep foreground and background paired on every encyclopedia surface.
+   The star-atlas main element is parchment, while the archive panels are dark. */
+@media screen {
+  body[data-page="history"] :is(.history-sidebar,.history-results,.history-reader,.history-observatory) {
+    color:var(--text-primary);
+    color-scheme:dark;
+  }
+  body[data-page="history"] .history-reader :is(h2,h3,p,li) {
+    color:inherit;
+  }
+  body[data-page="history"] .history-reader {
+    font-size:1rem;
+    line-height:1.75;
+  }
+  body[data-page="history"] .history-reader h2 {
+    font-weight:600;
+    line-height:1.25;
+  }
+  body[data-page="history"] .history-reader h3 {
+    font-weight:600;
+    line-height:1.35;
+  }
+  body[data-page="history"] .history-reader .history-article-body p {
+    line-height:1.75;
+    margin:.8em 0;
+  }
+  body[data-page="history"] main .history-reader button.wiki-link:not(.atlas-card-cover),
+  body[data-page="history"] main .history-reader a {
+    color:var(--accent-gold);
+    text-decoration:underline;
+    text-underline-offset:.18em;
+    text-decoration-color:currentColor;
+  }
+  body[data-page="history"] main .history-reader button.wiki-link:not(.atlas-card-cover):hover {
+    color:var(--text-primary);
+  }
+  body[data-page="history"][data-theme="star-atlas"] .history-intro :is(p,.history-total span) {
+    color:#59452f;
+  }
+  body[data-page="history"][data-theme="star-atlas"] .history-intro :is(.kicker,.history-total strong) {
+    color:#755125;
+  }
+  body[data-page="history"][data-theme="star-atlas"] :is(.history-reader,.history-sidebar,.history-results,.history-observatory) {
+    --text-primary:#f7eddc;
+    --text-muted:#d0c6b3;
+    --accent-gold:#e7c58c;
+    color:var(--text-primary);
+  }
+  body[data-page="history"][data-theme="star-atlas"] .history-reader .race-lore .folio {
+    background:#ead9b6;
+    color:#37281b;
+  }
+  body[data-page="history"][data-theme="star-atlas"] main .history-reader .race-lore .folio button.wiki-link:not(.atlas-card-cover) {
+    color:#594020;
+  }
+  body[data-page="history"][data-theme="star-atlas"] main .history-reader .race-lore .folio button.wiki-link:not(.atlas-card-cover):hover {
+    color:#37281b;
+  }
+  body[data-theme="star-atlas"] #wiki .history-article-body {
+    color:#2b1e18;
+  }
+  body[data-theme="star-atlas"] #wiki .history-article-body button.wiki-link:not(.atlas-card-cover) {
+    color:#594020;
+    text-decoration-color:currentColor;
+  }
+  body[data-page="history"] .history-sidebar :is(input,select) {
+    color:var(--text-primary);
+    background:var(--bg-elevated);
+  }
+  body[data-page="history"] .history-sidebar input::placeholder {
+    color:var(--text-muted);
+    opacity:1;
+  }
+  [data-theme="star-atlas"] #nav [href="#history"]::before {content:"✦";}
+  @media(max-width:740px) {
+    body[data-page="history"] .history-reader {
+      padding:1rem;
+      font-size:1rem;
+    }
+  }
+}
