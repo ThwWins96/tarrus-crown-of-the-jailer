@@ -1,16 +1,18 @@
 (() => {
 const app=TarrusApp, main=document.querySelector('#main'), nav=document.querySelector('#nav');
 const worldMapEnabled=false;
-const pages={world:'Хроники и космология',atlas:'Атлас',...(worldMapEnabled?{'world-map':'Карта мира'}:{}),races:'Народы',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
+const pages={history:'История',sheet:'Конструктор',mechanics:'Механики',rules:'Правила',gear:'Лорная экипировка'};
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const passages=[...app.atlas,...app.races,...app.religions];
+const passages=[...app.atlas.map(p=>({...p,category:p.type,region:p.continent|| (p.type==='Материки'?p.name:'')})),...app.races.map(p=>({...p,category:'Народы',region:p.continent})),...app.religions.map(p=>({...p,category:'Религии',region:p.details[0]}))];
 const religions = () => app.religions.map(p=>card(p)).join('');
 for(const text of app.chronicles){
  const i=text.indexOf(':');
- if(i>0)passages.push({name:text.slice(0,i),details:[text.slice(i+1).trim()]});
+ if(i>0){const name=text.slice(0,i);passages.push({name,category:/^(Планета|Светила|Солнце|Бледная Дева|Кровавая Искра)/.test(name)?'Мироздание':'История',details:[text.slice(i+1).trim()]});}
 }
+passages.push(...(app.historyExtra||[]));
+for(const p of passages)p.sections=p.sections||app.historySections?.[p.name]||[];
 const aliases=new Map(passages.map((p,i)=>[p.name,i]));
-for(const [alias,key] of [['Остгард','Королевство Остмарк'],['Пепельный Склеп','Завет на Костях и Пепельный Склеп'],['Завет на Костях','Завет на Костях и Пепельный Склеп'],['Пепельный Разлом','Пепельный Разлом (400 лет назад)'],['Остмарк','Королевство Остмарк']]){
+for(const [alias,key] of [['Таррус','Планета'],['Солнце','Солнце (Око Света)'],['Старая Вера','Старая Вера (Шёпот Корней)'],['Пепельный Склеп','Завет на Костях и Пепельный Склеп'],['Завет на Костях','Завет на Костях и Пепельный Склеп'],['Пепельный Разлом','Пепельный Разлом (400 лет назад)'],['Остмарк','Королевство Остмарк']]){
  if(aliases.has(key))aliases.set(alias,aliases.get(key));
 }
 for(const [form,name] of Object.entries({"Остгарда":"Остгард","Остгарду":"Остгард","Остгарде":"Остгард","Остмарка":"Королевство Остмарк","Остмарку":"Королевство Остмарк","Остмарком":"Королевство Остмарк","Тарруса":"Таррус","Вальдена":"Вальден","Вальдене":"Вальден","Аскалоном":"Аскалон","Аскалона":"Аскалон","Аскалоне":"Аскалон","Скагерры":"Скагерра","Морвейна":"Морвейн","Морвейне":"Морвейн","Бледной Девы":"Бледная Дева","Бледной Девой":"Бледная Дева","Бледную Деву":"Бледная Дева","Кровавой Искры":"Кровавая Искра","Кровавую Искру":"Кровавая Искра","Кровавой Искрой":"Кровавая Искра","Пепельного моря":"Пепельное море","Змеиного пролива":"Змеиный пролив","Змеином проливе":"Змеиный пролив","Пепельного Склепа":"Пепельный Склеп","Церкви Неугасимого Света":"Церковь Неугасимого Света","Старой Веры":"Старая Вера","Лесовиков":"Лесовики","Меченых Пеплом":"Меченые Пеплом"}))if(aliases.has(name))aliases.set(form,aliases.get(name));
@@ -31,7 +33,7 @@ function linked(text){
  return out+esc(text.slice(start));
 }
 const heading=(title,description='')=>'<h1>'+title+'</h1>'+(description?'<p class="muted">'+description+'</p>':'');
-const raceGuide=p=>app.raceGuide.find(r=>r.name===p.name||r.name.startsWith(p.name+' ('));
+const raceGuide=p=>(app.raceGuide||[]).find(r=>r.name===p.name||r.name.startsWith(p.name+' ('));
 const powers=p=>{
  const list=items=>'<ul>'+items.map(t=>'<li>'+linked(t)+'</li>').join('')+'</ul>';
  const traits=typeof p.traits==='string'?p.traits.split(/, (?=[А-ЯЁ][^(),]+ \()/):Array.isArray(p.traits)?p.traits.map(t=>t.name+' — '+t.desc):[];
@@ -42,23 +44,59 @@ const paragraphs=p=>p.details.filter(d=>typeof p.id!=='number'||!/^Черты:/.
 const card=(p,more='')=>'<article class="card" data-atlas-tile="'+esc(p.continent||p.type||'')+'">'+(p.continent?'<div class="kicker">'+esc(p.continent)+'</div>':'')+'<h3><button class="wiki-link" data-wiki="'+aliases.get(p.name)+'">'+esc(p.name)+'</button></h3>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'')+more+'</article>';
 const select=(choices,chosen)=>choices.map(([value,label])=>'<option value="'+esc(value)+'"'+(String(value)===String(chosen)?' selected':'')+'>'+esc(label)+'</option>').join('');
 Object.assign(app,{esc,heading,select});
-function world(){
- main.innerHTML='<section class="hero"><div><div class="kicker">Хроники Тарруса</div><h1>Корона<br>Тюремщика</h1><p>'+linked('После смерти короля Казимира Остмарком управляет совет регентов. В небе над Таррусом Бледная Дева и Кровавая Искра сближаются к зимнему солнцестоянию.')+'</p><div class="row"><a class="cta" href="#atlas">Открыть атлас</a><a class="cta" href="#sheet">Создать персонажа</a></div></div><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева, Кровавая Искра и печать Пепельного Склепа"></canvas><div class="sky-controls"><div class="kicker">Небо Тарруса</div><label>Дни до Зимнего Солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></section><h2>Хроники и космология</h2><section class="grid">'+passages.slice(app.atlas.length+app.races.length+app.religions.length).map(p=>card(p)).join('')+'</section><h2>Вера и закон о магии</h2><div class="grid">'+religions()+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.filter(d=>d.startsWith('Законы:'))})).join('')+'</div>';
- main.insertAdjacentHTML('beforeend','<section class="sky-observations"><h2>Наблюдения о небе Тарруса</h2><div class="grid">'+([["Солнце и год","Солнечный свет размечает год Тарруса. Купцы считают путь от рассвета, земледельцы следят за длиной дня, а календаристы отмечают зимнее солнцестояние как самую долгую ночь."],["Бледная Дева","Большую серебристую луну берут за ориентир в календаре и мореходстве. В портах её положение сверяют с местными таблицами приливов."],["Кровавая Искра","Малая багровая луна заметнее над тёмным горизонтом. Наблюдатели сравнивают её положение с Бледной Девой, чтобы записывать относительное сближение светил."],["Как читать карту неба","Ползунок показывает условные положения лун по мере приближения зимнего солнцестояния. Круги и дуги помогают сравнивать их путь на карте."]]).map(([title,body])=>'<article class="card"><h3>'+esc(title)+'</h3><p>'+linked(body)+'</p></article>').join('')+'</div></section>');
- const days=document.querySelector('#days');
- const draw=()=>{document.querySelector('#days-count').textContent=days.value;app.drawSky(document.querySelector('#sky'),Number(days.value))};days.oninput=draw;draw();
+function historyBody(p){
+ const base=typeof p.id==='number'?p.details.filter(d=>!/^Черты:/.test(d)):p.details;
+ const section=(name,body)=>'<section class="history-section"><h3>'+esc(name)+'</h3><p>'+linked(body)+'</p></section>';
+ return '<div class="history-article-body">'+(typeof p.id==='number'?'<p>'+linked(base[0]||'')+'</p>':base.map(d=>'<p>'+linked(d)+'</p>').join(''))+
+ (p.sections||[]).map(([n,t])=>section(n,t)).join('')+
+ (typeof p.id==='number'?'<section class="history-section"><h3>Игровые особенности</h3>'+base.slice(1).map(t=>'<p>'+linked(t)+'</p>').join('')+powers(p)+'<button type="button" data-race="'+p.id+'">Выбрать в конструкторе</button></section>':'')+'</div>';
 }
-function catalog(races){
- const types=races?['Вальден','Скагерра','Аскалон','Морвейн']:['Материки','Моря','Океаны','Проливы','Государства'];
- main.innerHTML=heading(races?'Народы Тарруса':'Атлас Тарруса',races?'13 народов Тарруса':'4 материка · 4 моря · 3 океана · 2 пролива · 21 государство и земля')+'<div class="fields"><label>Поиск<input id="query" type="search"></label><label>Фильтр<select id="filter">'+select([['','Все'],...types.map(t=>[t,t])],'')+'</select></label></div><p id="matches" class="muted" aria-live="polite"></p><div id="catalog" class="grid"></div>';
- const query=document.querySelector('#query'), filter=document.querySelector('#filter');
- const draw=()=>{
- const coast={'Вальден':[0,1,2,3],'Скагерра':[4,5,6],'Аскалон':[7,8,9],'Морвейн':[1,10,11,12]};
- const list=(races?app.races:app.atlas).filter(p=>(!filter.value||(races?coast[filter.value].includes(p.id):p.type===filter.value))&&[p.name,p.continent,...p.details].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()));
- document.querySelector('#matches').textContent='Найдено: '+list.length;
- document.querySelector('#catalog').innerHTML=list.map(p=>card(p,races?'<button data-race="'+p.id+'">Выбрать этот народ в конструкторе</button>':'')).join('');
- };
- query.oninput=draw;filter.onchange=draw;draw();
+function historyPage(initialCategory='',initialArticle=''){
+ const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Священные писания','Магия','Фракции'];
+ const regions=['Вальден','Скагерра','Аскалон','Морвейн'];
+ const opts=(a)=>a.map(x=>[x,x]);
+ const records=passages.map((p,i)=>({...p,i}));
+ const norm=s=>String(s||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
+ const coll=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
+ const short=p=>(p.details?.[0]||'').replace(/\[\[([^\]]+)\]\]/g,(_,s)=>s.split('|').pop());
+ const validCategory=categories.includes(initialCategory)?initialCategory:'';
+ main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
+ '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву</label><input id="history-search" type="search" placeholder="Название или слово из статьи…" autocomplete="off">'+
+ '<div class="history-filters"><label>Категория<select id="history-category">'+select([['','Все категории'],...opts(categories)],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label></div>'+
+ '<button type="button" id="history-reset">Сбросить фильтры</button><div class="history-categories" aria-label="Быстрые категории"></div></aside>'+
+ '<div class="history-workspace"><div class="history-results"><p id="matches" class="muted" aria-live="polite"></p><div id="history-list" class="history-list" role="list"></div></div><article class="history-reader" id="history-reader" aria-labelledby="history-title" tabindex="-1"><p class="muted">Выберите статью в каталоге.</p><h2 id="history-title">История Тарруса</h2></article></div></section>'+
+ '<details class="history-observatory hero"><summary>Наблюдение за небом Тарруса</summary><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева и Кровавая Искра"></canvas><div class="sky-controls"><label>Дни до зимнего солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></details>';
+ const q=main.querySelector('#history-search'),category=main.querySelector('#history-category'),region=main.querySelector('#history-region'),sort=main.querySelector('#history-sort'),list=main.querySelector('#history-list'),reader=main.querySelector('#history-reader');
+ let selected=aliases.get(initialArticle),shown=[];
+ const wordCount=p=>[...p.details,...(p.sections||[]).map(s=>s.join(' '))].join(' ').trim().split(/\s+/).length;
+ function categoryButtons(){
+  main.querySelector('.history-categories').innerHTML=[['','Все статьи',records.length],...categories.map(c=>[c,c,records.filter(p=>p.category===c).length])].map(([key,label,n])=>'<button type="button" data-history-category="'+esc(key)+'" aria-pressed="'+String(category.value===key)+'"><span>'+esc(label)+'</span><small>'+n+'</small></button>').join('');
+ }
+ function display(id,scroll=false){
+  const p=records[id];if(!p)return;
+  selected=id;
+  list.querySelectorAll('[data-history-id]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.historyId)===id)));
+  reader.innerHTML='<button type="button" class="history-back" id="history-back">← К списку</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.name)+'</h2>'+historyBody(p);
+  reader.querySelector('#history-back').onclick=()=>{main.querySelector('.history-results').scrollIntoView({block:'start'});list.querySelector('[aria-current=true]')?.focus({preventScroll:true})};
+  if(scroll){reader.scrollIntoView({block:'start',behavior:'auto'});reader.focus({preventScroll:true})}
+ }
+ function draw(){
+  const term=norm(q.value).trim();
+  shown=records.filter(p=>(!category.value||p.category===category.value)&&(!region.value||String(p.region||'').includes(region.value))&&(!term||term.split(/\s+/).every(t=>norm([p.name,p.category,p.region,...p.details,...(p.sections||[]).flat()].join(' ')).includes(t))));
+  shown.sort((a,b)=>sort.value==='az'?coll.compare(a.name,b.name):sort.value==='za'?coll.compare(b.name,a.name):sort.value==='length'?wordCount(b)-wordCount(a):categories.indexOf(a.category)-categories.indexOf(b.category)||(a.category==='История'?a.i-b.i:coll.compare(a.name,b.name)));
+  main.querySelector('#matches').textContent='Найдено: '+shown.length+' из '+records.length;
+  let last='';
+  list.innerHTML=shown.length?shown.map(p=>{let group='';if(sort.value==='category'&&last!==p.category){last=p.category;group='<h3 class="history-group">'+esc(last)+'</h3>'}return group+'<button type="button" role="listitem" class="history-entry" data-history-id="'+p.i+'" aria-current="'+String(p.i===selected)+'"><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+'</small><span class="history-preview">'+esc(short(p))+'</span></span><span aria-hidden="true">›</span></button>'}).join(''):'<p class="muted">Статьи по этому запросу не найдены. Измените фильтры или поиск.</p>';
+  categoryButtons();
+  if(shown.some(p=>p.i===selected))display(selected);else if(shown.length)display(shown[0].i);else reader.innerHTML='<h2 id="history-title">Нет результатов</h2><p>Измените параметры поиска.</p>';
+ }
+ q.oninput=draw;category.onchange=region.onchange=sort.onchange=draw;
+ main.querySelector('#history-reset').onclick=()=>{q.value=category.value=region.value='';sort.value='category';draw();q.focus()};
+ main.querySelector('.history-categories').onclick=e=>{const b=e.target.closest('[data-history-category]');if(b){category.value=b.dataset.historyCategory;draw()}};
+ list.onclick=e=>{const b=e.target.closest('[data-history-id]');if(b)display(Number(b.dataset.historyId),matchMedia('(max-width: 850px)').matches)};
+ reader.addEventListener('click',e=>{const b=e.target.closest('[data-wiki]');if(!b)return;const id=Number(b.dataset.wiki);if(!records[id])return;e.stopPropagation();if(!shown.some(p=>p.i===id)){q.value=region.value=category.value='';selected=id;draw()}display(id,matchMedia('(max-width: 850px)').matches)});
+ const days=main.querySelector('#days'),sky=main.querySelector('#sky');
+ const drawSky=()=>{main.querySelector('#days-count').textContent=days.value;app.drawSky?.(sky,Number(days.value))};days.oninput=drawSky;drawSky();draw();
 }
 function referenceLayout(results, ...controls){
  const browser=document.createElement('div');
@@ -93,7 +131,7 @@ function rulesLayout(){
  referenceLayout(content,index);
 }
 function rules(){
- main.innerHTML=heading('Правила и справочник мастера')+'<div class="grid"><article class="card"><h2>Экономика и цены</h2>'+app.economy.slice(0,9).concat(app.economy.slice(24)).map(t=>'<p>'+esc(t)+'</p>').join('')+'</article><article class="card"><h2>Генератор Остмарка</h2><button id="encounter">Случайная встреча</button> <button id="rumor">Случайный слух</button><p id="prompt" aria-live="polite">Генератор использует имена, места и конфликты из хроник и атласа.</p><h2>Сближение лун</h2><p>Бледная Дева следует 28-дневному циклу. Кровавая Искра сближается с ней к зимнему солнцестоянию.</p><a href="#world">Небо Тарруса</a></article><article class="card"><h2>Броски</h2><div class="row"><button data-roll="1d20">1d20</button><button data-roll="2d6">2d6</button></div><form id="custom-roll"><label>Формула урона<input name="formula" value="1d8" required pattern="[0-9]{1,2}[dD][0-9]{1,3}( *[+\\-] *[0-9]{1,3})?"></label><button>Бросить</button></form></article></div><h2>Закон о магии</h2><div class="grid">'+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.slice(-1)})).join('')+'</div>';
+ main.innerHTML=heading('Правила и справочник мастера')+'<div class="grid"><article class="card"><h2>Экономика и цены</h2>'+app.economy.slice(0,9).concat(app.economy.slice(24)).map(t=>'<p>'+esc(t)+'</p>').join('')+'</article><article class="card"><h2>Генератор Остмарка</h2><button id="encounter">Случайная встреча</button> <button id="rumor">Случайный слух</button><p id="prompt" aria-live="polite">Генератор использует имена, места и конфликты из хроник и атласа.</p><h2>Сближение лун</h2><p>Бледная Дева следует 30-дневному циклу. Кровавая Искра сближается с ней к зимнему солнцестоянию.</p><a href="#history">Небо Тарруса</a></article><article class="card"><h2>Броски</h2><div class="row"><button data-roll="1d20">1d20</button><button data-roll="2d6">2d6</button></div><form id="custom-roll"><label>Формула урона<input name="formula" value="1d8" required pattern="[0-9]{1,2}[dD][0-9]{1,3}( *[+\\-] *[0-9]{1,3})?"></label><button>Бросить</button></form></article></div><h2>Закон о магии</h2><div class="grid">'+app.atlas.filter(p=>p.type==='Материки').map(p=>card({...p,details:p.details.slice(-1)})).join('')+'</div>';
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  document.querySelector('#encounter').onclick=()=>{document.querySelector('#prompt').textContent=pick(['Герцог Вольфганг Малькорн','Кардинал-Инквизитор Аврелий','Канцлер Генрих фон Вальд','Принц Алдрик','Купец Мартин с обозом','Стражники у ворот Брокенбурга'])};
  document.querySelector('#rumor').onclick=()=>{document.querySelector('#prompt').textContent=pick(['На тракте к Остгарду видели обоз с железом и строевым лесом.','В Рейнхавене снова спорят о гильдейском налоге на магию.','Старые мореходы сверяют приливы по Бледной Деве.','На северных рынках меняют товары на серебро по весу.'])};
@@ -175,7 +213,7 @@ function collectFragment(id){
 const sealLore=[["Око Серебряной Девы","Лунная печать. Серебряный серп на старых путевых листах означает, что расстояние записано по ночным наблюдениям. Ученики сверяли небо над первым привалом, прежде чем переносить дугу на карту."],["Гвоздь Дальней Версты","Печать картографа. Четыре луча напоминают о сторонах света. На обороте знака писцы вырезали зарубку за каждую дорогу, которую проверили своими ногами."],["Зерно Честного Веса","Клеймо менялы. Ромб на весовой чаше означал, что путник и торговец видели один и тот же счёт. Ученики оставляли рядом с ним ровно одну медную монету, чтобы помнить цену ошибки."],["Зал трёх печатей","Зал был учебной комнатой для людей тракта. Здесь учили читать светила, сверять названия и считать сдачу. Первую строку на стене каждый ученик переписывал сам. Имена писцов стёрлись, строки сохранились."],["Надпись картографа","«Смотри на небо, сверяй дорогу и считай свою сдачу. Тогда и дальний тракт приведёт домой»."]];
 const fragmentNames={world:sealLore[0][0],atlas:sealLore[1][0],rules:sealLore[2][0]};
 function secretPage(){
- main.innerHTML=heading('Зал трёх печатей')+'<article class="card seal-chamber"><div class="seal-symbol" aria-hidden="true">☾ ✥ ◈</div><h2>Печать собрана</h2>'+sealLore.map(([name,text])=>'<section><h3>'+esc(name)+'</h3><p>'+esc(text)+'</p></section>').join('')+'<a class="cta" href="#world">Вернуться к хроникам</a></article>';
+ main.innerHTML=heading('Зал трёх печатей')+'<article class="card seal-chamber"><div class="seal-symbol" aria-hidden="true">☾ ✥ ◈</div><h2>Печать собрана</h2>'+sealLore.map(([name,text])=>'<section><h3>'+esc(name)+'</h3><p>'+esc(text)+'</p></section>').join('')+'<a class="cta" href="#history">Вернуться к хроникам</a></article>';
 }
 const relicDialog=document.createElement('dialog');
 relicDialog.className='relic-dialog';
@@ -261,11 +299,14 @@ diceDialog.querySelectorAll('[data-free-die]').forEach(button=>button.onclick=()
 diceDialog.querySelector('#free-dice-form').onsubmit=e=>{e.preventDefault();freeRoll(e.target.elements.formula.value.trim())};
 function route(){
  app.disposeWorldMap?.();
- const hash=location.hash.slice(1);
- const mapRoute=hash==='world-map'||hash==='ostmark-map';
- if(mapRoute&&!worldMapEnabled)history.replaceState(history.state,'','#atlas');
- const page=mapRoute?(worldMapEnabled?hash:'atlas')
-  :hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'world';
+ const raw=location.hash.slice(1), [hash,query='']=raw.split('?');
+ const params=new URLSearchParams(query);
+ const oldCategory=hash==='races'?'Народы':['atlas','world-map','ostmark-map'].includes(hash)?'Государства':'';
+ if(['world','atlas','races','world-map','ostmark-map'].includes(hash)){
+  if(oldCategory)params.set('category',oldCategory);
+  history.replaceState(history.state,'','#history'+(params.size?'?'+params.toString():''));
+ }
+ const page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'history';
  document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
  nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./campaigns/">Кампании</a>';
@@ -277,14 +318,14 @@ function route(){
   back.href='./campaigns/';back.textContent='К кампаниям';
   main.append(status,back);
  }else{
-  ({seal:secretPage,world,atlas:()=>catalog(false),'world-map':()=>app.renderWorldMap(main,page),'ostmark-map':()=>app.renderWorldMap(main,page),races:()=>catalog(true),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
+  ({seal:secretPage,history:()=>historyPage(params.get('category')||oldCategory,params.get('article')||''),mechanics,rules,gear:()=>app.renderLoreGear(main),sheet:()=>app.renderSheet(main)})[page]();
  }
  const catalogResults=main.querySelector('#catalog');
  const mechanicsResults=main.querySelector('.mechanics-grid');
  if(catalogResults)referenceLayout(catalogResults,main.querySelector('.fields'),main.querySelector('#matches'));
  if(mechanicsResults)referenceLayout(mechanicsResults,main.querySelector('label'),main.querySelector('#mechanics-count'));
  if(page==='rules')rulesLayout();
- placeRelic(page);
+ if(page==='history'){placeRelic('world');placeRelic('atlas')}else placeRelic(page);
 }
 const wiki=document.querySelector('#wiki');
 document.querySelector('#close').onclick=()=>wiki.close();
@@ -292,7 +333,8 @@ document.addEventListener('click',e=>{
  const btn=e.target.closest('button');if(!btn)return;
  if(btn.dataset.wiki!==undefined){
   const p=passages[+btn.dataset.wiki];
-  document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+paragraphs(p)+(typeof p.id==='number'?powers(p):'');
+  if(!p)return;
+  document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+historyBody(p);
   if(!wiki.open)wiki.showModal();
  }
  if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.sheet.step=1;app.save();location.hash='sheet'}
