@@ -11,6 +11,15 @@ for(const text of app.chronicles){
 }
 passages.push(...(app.historyExtra||[]));
 for(const p of passages)p.sections=p.sections||app.historySections?.[p.name]||[];
+/* Fable bridge: only known public fields are overlaid; never replace race mechanics or private records. */
+const fablePreviewKey='fable-tarrus-preview-v1',fableOriginal=passages.map(p=>({details:[...p.details],sections:p.sections.map(([h,t])=>[h,t])}));
+let fableRemote={format:'fable-canon-overrides-v1',articles:{}};
+function readFablePreview(){try{return JSON.parse(localStorage.getItem(fablePreviewKey)||'null')}catch{return null}}
+function patchFableRecord(base,patch){if(!patch||typeof patch!=='object'||Array.isArray(patch))return;const valid=(v,max=50000)=>typeof v==='string'&&v.length<=max;if(valid(patch.summary))base.details[0]=patch.summary;
+ for(const [i,t] of Object.entries(patch.details||{}))if(/^\d+$/.test(i)&&+i>0&&+i<base.details.length&&valid(t))base.details[i]=t;
+ for(const [i,x] of Object.entries(patch.sections||{})){if(!/^\d+$/.test(i)||+i>=base.sections.length||!x||typeof x!=='object')continue;if(valid(x.title,1000))base.sections[i][0]=x.title;if(valid(x.text))base.sections[i][1]=x.text;}}
+function applyFableOverrides(remote=fableRemote,local=readFablePreview()){const valid=d=>d&&d.format==='fable-canon-overrides-v1'&&d.articles&&typeof d.articles==='object'&&!Array.isArray(d.articles);let changed=false;for(let i=0;i<passages.length;i++){const p=passages[i],base={details:[...fableOriginal[i].details],sections:fableOriginal[i].sections.map(x=>[...x])};if(valid(remote)&&Object.prototype.hasOwnProperty.call(remote.articles,p.name))patchFableRecord(base,remote.articles[p.name]);if(valid(local)&&Object.prototype.hasOwnProperty.call(local.articles,p.name))patchFableRecord(base,local.articles[p.name]);if(JSON.stringify(p.details)!==JSON.stringify(base.details)||JSON.stringify(p.sections)!==JSON.stringify(base.sections)){p.details=base.details;p.sections=base.sections;changed=true;}}return changed;}
+applyFableOverrides();
 const aliases=new Map(passages.map((p,i)=>[p.name,i]));
 for(const [alias,key] of [['Таррус','Планета'],['Солнце','Солнце (Око Света)'],['Старая Вера','Старая Вера (Шёпот Корней)'],['Пепельный Склеп','Завет на Костях и Пепельный Склеп'],['Завет на Костях','Завет на Костях и Пепельный Склеп'],['Пепельный Разлом','Пепельный Разлом (400 лет назад)'],['Остмарк','Королевство Остмарк']]){
  if(aliases.has(key))aliases.set(alias,aliases.get(key));
@@ -453,4 +462,9 @@ document.addEventListener('click',e=>{
 });
 addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 route();
+let fableRefreshTimer;
+function refreshFableHistory(){if(!applyFableOverrides())return;const page=location.hash.slice(1).split('?')[0]||'history';if(page==='history'){const selected=main.querySelector('#history-title')?.textContent||'',category=main.querySelector('#history-category')?.value||'';const query=main.querySelector('#history-search')?.value||'';const scrollY=window.scrollY;historyPage(category,selected);if(query){const q=main.querySelector('#history-search');if(q){q.value=query;q.dispatchEvent(new Event('input'));}}window.scrollTo(0,scrollY);}}
+addEventListener('storage',e=>{if(e.key===fablePreviewKey){clearTimeout(fableRefreshTimer);fableRefreshTimer=setTimeout(refreshFableHistory,180);}});
+fetch('./data/fable-canon-overrides.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.format==='fable-canon-overrides-v1'){fableRemote=d;refreshFableHistory();}}).catch(()=>{});
+
 })();
