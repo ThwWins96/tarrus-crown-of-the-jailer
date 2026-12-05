@@ -26,7 +26,7 @@
       sheet.className==='Плут'&&sheet.arcaneSubclass&&sheet.level>=3);
   }
   function availability(spell, sheet) {
-    if(automatic(spell,sheet))return '';
+    if(spell.grant)return 'Выдаётся автоматически при выполнении условий.';
     const name=currentClass(sheet), rule=matchClass(spell,name);
     if (!rule) return 'В книге нет этого заклинания для выбранного класса.';
     if (['Воин','Плут'].includes(sheet.className) && sheet.level<3) return 'Доступно с 3-го уровня и нужным архетипом.';
@@ -64,7 +64,7 @@
     const caps=limits(sheet), counts=[0,0], active=sorted.filter(spell=>automatic(spell,sheet));
     for (const id of sheet.selectedSpells) {
       const spell=sorted.find(entry=>entry.baseId===id&&matchClass(entry,currentClass(sheet)))||byId.get(id);
-      if (!spell || automatic(spell,sheet) || availability(spell,sheet)) continue;
+      if (!spell || availability(spell,sheet)) continue;
       const kind=Number(spell.rank>0);
       if(counts[kind]<caps[kind]) { counts[kind]++;active.push(spell); }
     }
@@ -121,7 +121,7 @@
     const scroll=list.scrollTop;
     const usage=editing?selection(app.sheet):null;
     const query=search.value.trim().toLowerCase().replaceAll('ё','е');
-    const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value)||(editing&&automatic(spell,app.sheet)))&&
+    const spells=sorted.filter(spell=>(!editing||!availability(spell,app.sheet))&&(!group.value||matchClass(spell,group.value))&&
       (rank.value===''||spell.rank===+rank.value)&&
       (!source.value||spell.custom===(source.value==='custom'))&&
       [spell.name,spell.en,...spell.classes.map(c=>c[2]||'')].join(' ').toLowerCase().replaceAll('ё','е').includes(query));
@@ -144,8 +144,7 @@
         body.append(p);
       }
       if (spell.grant) body.append(node('p','Автоматически: '+spell.grant.condition+' · '+spell.grant.detail+'.'));
-      if (editing && automatic(spell,app.sheet)) title.append(node('small','Даровано · вне лимита'));
-      if (editing && !automatic(spell,app.sheet)) {
+      if (editing) {
         const button=node('button');
         button.type='button';
         const marker=node('small');
@@ -222,14 +221,13 @@
         }
         const grants=selected().filter(spell=>automatic(spell,sheet));
         if(grants.length)panel.append(node('p','Даровано сверх лимита: '+grants.map(spell=>spell.name).join(', ')));
-        if (className || grants.length) {
-          panel.append(launch(className?'Выбрать заклинания · '+className:'Посмотреть дарованные заклинания',true),
+        if (className) {
+          panel.append(launch('Выбрать заклинания · '+className,true),
             node('p',counters(selection(sheet))+'. Откройте карточку, чтобы прочитать эффект и добавить заклинание.'));
           if (sheet.className==='Воин') panel.append(node('p','Список Волшебника. Ограничения школ и исключения архетипа согласуйте с мастером.'));
           if(!known[sheet.className])panel.append(node('p','Лимит подготовленных заклинаний учитывает уровень и модификатор магической характеристики.'));
-          if(sheet.className==='Паладин')panel.append(node('p','Искра Соларии требует подходящего боевого стиля.'));
         } else {
-          panel.append(node('p','В приложенной книге нет списка для текущего класса или архетипа.'),
+          panel.append(node('p','Для этого класса или архетипа нет заклинаний на выбор.'),
             launch('Открыть общий справочник',false));
         }
       }
