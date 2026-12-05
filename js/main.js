@@ -10,15 +10,16 @@ for(const text of app.chronicles){
  if(i>0){const name=text.slice(0,i);passages.push({name,category:/^(Планета|Светила|Солнце|Бледная Дева|Кровавая Искра)/.test(name)?'Мироздание':'История',details:[text.slice(i+1).trim()]});}
 }
 passages.push(...(app.historyExtra||[]));
+window.TarrusAtlas.extend(passages,window.TarrusAtlas.catalog(passages));
 for(const p of passages)p.sections=p.sections||app.historySections?.[p.name]||[];
 /* Fable bridge: only known public fields are overlaid; never replace race mechanics or private records. */
 const fablePreviewKey='fable-tarrus-preview-v1',fableOriginal=passages.map(p=>({details:[...p.details],sections:p.sections.map(([h,t])=>[h,t])}));
 let fableRemote={format:'fable-canon-overrides-v1',articles:{}};
 function readFablePreview(){try{return JSON.parse(localStorage.getItem(fablePreviewKey)||'null')}catch{return null}}
-function patchFableRecord(base,patch){if(!patch||typeof patch!=='object'||Array.isArray(patch))return;const valid=(v,max=50000)=>typeof v==='string'&&v.length<=max;if(valid(patch.summary))base.details[0]=patch.summary;
+function patchFableRecord(base,patch){if(!patch||typeof patch!=='object'||Array.isArray(patch))return;const valid=(v,max=50000)=>typeof v==='string'&&v.length<=max;if(valid(patch.title,300)&&patch.title.trim())base.displayName=patch.title;if(valid(patch.summary))base.details[0]=patch.summary;
  for(const [i,t] of Object.entries(patch.details||{}))if(/^\d+$/.test(i)&&+i>0&&+i<base.details.length&&valid(t))base.details[i]=t;
  for(const [i,x] of Object.entries(patch.sections||{})){if(!/^\d+$/.test(i)||+i>=base.sections.length||!x||typeof x!=='object')continue;if(valid(x.title,1000))base.sections[i][0]=x.title;if(valid(x.text))base.sections[i][1]=x.text;}}
-function applyFableOverrides(remote=fableRemote,local=readFablePreview()){const valid=d=>d&&d.format==='fable-canon-overrides-v1'&&d.articles&&typeof d.articles==='object'&&!Array.isArray(d.articles);let changed=false;for(let i=0;i<passages.length;i++){const p=passages[i],base={details:[...fableOriginal[i].details],sections:fableOriginal[i].sections.map(x=>[...x])};if(valid(remote)&&Object.prototype.hasOwnProperty.call(remote.articles,p.name))patchFableRecord(base,remote.articles[p.name]);if(valid(local)&&Object.prototype.hasOwnProperty.call(local.articles,p.name))patchFableRecord(base,local.articles[p.name]);if(JSON.stringify(p.details)!==JSON.stringify(base.details)||JSON.stringify(p.sections)!==JSON.stringify(base.sections)){p.details=base.details;p.sections=base.sections;changed=true;}}return changed;}
+function applyFableOverrides(remote=fableRemote,local=readFablePreview()){const valid=d=>d&&d.format==='fable-canon-overrides-v1'&&d.articles&&typeof d.articles==='object'&&!Array.isArray(d.articles);let changed=false;for(let i=0;i<passages.length;i++){const p=passages[i],base={details:[...fableOriginal[i].details],sections:fableOriginal[i].sections.map(x=>[...x])};if(valid(remote)&&Object.prototype.hasOwnProperty.call(remote.articles,p.name))patchFableRecord(base,remote.articles[p.name]);if(valid(local)&&Object.prototype.hasOwnProperty.call(local.articles,p.name))patchFableRecord(base,local.articles[p.name]);if(p.displayName!==base.displayName){p.displayName=base.displayName;changed=true;}if(JSON.stringify(p.details)!==JSON.stringify(base.details)||JSON.stringify(p.sections)!==JSON.stringify(base.sections)){p.details=base.details;p.sections=base.sections;changed=true;}}return changed;}
 applyFableOverrides();
 const aliases=new Map(passages.map((p,i)=>[p.name,i]));
 for(const [alias,key] of [['Таррус','Планета'],['Солнце','Солнце (Око Света)'],['Старая Вера','Старая Вера (Шёпот Корней)'],['Пепельный Склеп','Завет на Костях и Пепельный Склеп'],['Завет на Костях','Завет на Костях и Пепельный Склеп'],['Пепельный Разлом','Пепельный Разлом (400 лет назад)'],['Остмарк','Королевство Остмарк']]){
@@ -136,7 +137,7 @@ function mountEraTimeline(container, records, openArticle) {
 
 
 function historyPage(initialCategory='',initialArticle=''){
- const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Столпы','Ордена','Апостолы','Священные писания','Магия','Фракции'];
+ const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Столпы','Ордена','Апостолы','Священные писания','Магия','Фракции','Столица','Оплот','Природный регион','Морская локация'];
  const regions=['Вальден','Скагерра','Аскалон','Морвейн'];
  const opts=(a)=>a.map(x=>[x,x]);
  const records=passages.map((p,i)=>({...p,i}));
@@ -144,7 +145,7 @@ function historyPage(initialCategory='',initialArticle=''){
  const coll=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
  const short=p=>(p.details?.[0]||'').replace(/\[\[([^\]]+)\]\]/g,(_,s)=>s.split('|').pop());
  const validCategory=categories.includes(initialCategory)?initialCategory:'';
- main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
+ main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><a href="../Fable/atlas.html">Карта Тарруса ↗</a><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
  '<section class="era-timeline" aria-labelledby="era-heading"></section>'+
  '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву<input id="history-search" type="search" placeholder="Название или слово" autocomplete="off"></label>'+
  '<label>Категория<select id="history-category">'+select([['','Все категории'],...categories.map(c=>[c,c+' ('+records.filter(p=>p.category===c).length+')'])],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label>'+
@@ -177,7 +178,7 @@ function historyPage(initialCategory='',initialArticle=''){
   const p=records[id];if(!p)return;
   selected=id;
   list.querySelectorAll('[data-history-id]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.historyId)===id)));
-  reader.innerHTML='<button type="button" class="history-back" id="history-back">← К результатам</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.name)+'</h2>'+historyBody(p);
+  reader.innerHTML='<button type="button" class="history-back" id="history-back">← К результатам</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.displayName||p.name)+'</h2>'+historyBody(p);
   relatedArticles(p);
   reader.querySelector('#history-back').onclick=()=>{
    delete shell.dataset.reader;
@@ -189,11 +190,11 @@ function historyPage(initialCategory='',initialArticle=''){
  }
  function draw(){
   const term=norm(q.value).trim();
-  shown=records.filter(p=>(!category.value||p.category===category.value)&&(!region.value||String(p.region||'').includes(region.value))&&(!term||term.split(/\s+/).every(t=>norm([p.name,p.category,p.region,...p.details,...(p.sections||[]).flat()].join(' ')).includes(t))));
+  shown=records.filter(p=>(!category.value||p.category===category.value)&&(!region.value||String(p.region||'').includes(region.value))&&(!term||term.split(/\s+/).every(t=>norm([p.name,p.displayName,p.category,p.region,...p.details,...(p.sections||[]).flat()].join(' ')).includes(t))));
   shown.sort((a,b)=>sort.value==='az'?coll.compare(a.name,b.name):sort.value==='za'?coll.compare(b.name,a.name):sort.value==='length'?wordCount(b)-wordCount(a):categories.indexOf(a.category)-categories.indexOf(b.category)||(a.category==='История'?a.i-b.i:coll.compare(a.name,b.name)));
   main.querySelector('#matches').textContent='Найдено: '+shown.length+' из '+records.length;
   let last='';
-  list.innerHTML=shown.length?shown.map(p=>{let group='';if(sort.value==='category'&&last!==p.category){last=p.category;group='<h3 class="history-group">'+esc(last)+'</h3>'}return group+'<button type="button" role="listitem" class="history-entry" data-history-id="'+p.i+'" aria-current="'+String(p.i===selected)+'"><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+'</small><span class="history-preview">'+esc(short(p))+'</span></span><span aria-hidden="true">›</span></button>'}).join(''):'<p class="muted">Статьи по этому запросу не найдены. Измените фильтры или поиск.</p>';
+  list.innerHTML=shown.length?shown.map(p=>{let group='';if(sort.value==='category'&&last!==p.category){last=p.category;group='<h3 class="history-group">'+esc(last)+'</h3>'}return group+'<button type="button" role="listitem" class="history-entry" data-history-id="'+p.i+'" aria-current="'+String(p.i===selected)+'"><span><strong>'+esc(p.displayName||p.name)+'</strong><small>'+esc(p.category)+'</small><span class="history-preview">'+esc(short(p))+'</span></span><span aria-hidden="true">›</span></button>'}).join(''):'<p class="muted">Статьи по этому запросу не найдены. Измените фильтры или поиск.</p>';
   if(shown.some(p=>p.i===selected))display(selected);else if(shown.length)display(shown[0].i);else reader.innerHTML='<h2 id="history-title">Нет результатов</h2><p>Измените параметры поиска.</p>';
  }
  q.oninput=draw;category.onchange=region.onchange=sort.onchange=draw;
@@ -454,7 +455,7 @@ document.addEventListener('click',e=>{
  if(btn.dataset.wiki!==undefined){
   const p=passages[+btn.dataset.wiki];
   if(!p)return;
-  document.querySelector('#definition').innerHTML='<h2>'+esc(p.name)+'</h2>'+historyBody(p);
+  document.querySelector('#definition').innerHTML='<h2>'+esc(p.displayName||p.name)+'</h2>'+historyBody(p);
   if(!wiki.open)wiki.showModal();
  }
  if(btn.dataset.race!==undefined){app.sheet.race=+btn.dataset.race;app.sheet.step=1;app.save();location.hash='sheet'}
