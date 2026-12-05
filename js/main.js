@@ -57,6 +57,75 @@ function historyBody(p){
  (p.sections||[]).map(([n,t])=>section(n,t)).join('')+
  (typeof p.id==='number'?'<section class="history-section"><h3>Игровые особенности</h3>'+base.slice(1).map(t=>'<p>'+linked(t)+'</p>').join('')+powers(p)+'<button type="button" data-race="'+p.id+'">Выбрать в конструкторе</button></section>':'')+'</div>';
 }
+/* Only entries from the public chronicles appear on the timeline. */
+function mountEraTimeline(container, records, openArticle) {
+ const dates = new Map([
+  ['Эпоха Безымянной Пустоты', 'До появления Тарруса'],
+  ['Эпоха Первого Пламени', 'Около 4,8 млрд лет назад'],
+  ['Эпоха Великого Прорастания', 'После формирования океанов'],
+  ['Эпоха Первозданных', 'Миллионы лет назад'],
+  ['Эпоха Расколотого Неба', 'Около 80 тыс. лет назад'],
+  ['Эпоха Пробуждения Смертных', 'Около 40 тыс. лет назад'],
+  ['Эпоха Договоров и Тумана (Древность)', 'Древность'],
+  ['Пепельный Разлом и Великий Мор (~400 лет назад)', 'Около 400 лет назад'],
+  ['Столетие Железа и Инквизиции (~300–50 лет назад)', 'Около 300–50 лет назад'],
+  ['Наши дни', 'Год Безмолвной Короны']
+ ]);
+ const eras = records.filter(p => p.category === 'История' && dates.has(p.name));
+ if (!eras.length) { container.remove(); return; }
+
+ container.innerHTML = '<h2 id="era-heading">Линия эпох</h2><p class="era-hint">Вехи расположены по порядку. Расстояния условны. Нажмите на веху, чтобы закрепить описание.</p>' +
+  '<ol class="era-track">' + eras.map((p, i) => {
+   const label = p.name.replace(/ \(.+\)$/, '').replace(/^Эпоха /, '');
+   return '<li><button type="button" data-era="' + i + '" aria-controls="era-detail" aria-pressed="false"><span>' +
+    esc(label) + '</span><small>' + esc(dates.get(p.name)) + '</small></button></li>';
+  }).join('') + '</ol><div id="era-detail"><h3></h3><p></p><a>Открыть статью →</a></div>';
+ const track = container.querySelector('ol');
+ const buttons = [...track.querySelectorAll('button')];
+ const detail = container.querySelector('#era-detail');
+ const link = detail.querySelector('a');
+ let pinned = 0, visible;
+ function preview(i) {
+  if (visible === i) return;
+  if (visible !== undefined) buttons[visible].removeAttribute('data-preview');
+  visible = i;
+  buttons[i].setAttribute('data-preview', '');
+  const p = eras[i];
+  detail.querySelector('h3').textContent = p.name;
+  detail.querySelector('p').textContent = p.details[0];
+  link.href = '#history?' + new URLSearchParams({article:p.name});
+  link.setAttribute('aria-label', 'Открыть статью «' + p.name + '»');
+ }
+ function pin(i) {
+  buttons[pinned].setAttribute('aria-pressed', 'false');
+  pinned = i;
+  buttons[i].setAttribute('aria-pressed', 'true');
+  preview(i);
+ }
+ buttons.forEach((button, i) => {
+  button.onpointerenter = e => { if (e.pointerType === 'mouse') preview(i); };
+  button.onfocus = () => preview(i);
+  button.onclick = () => pin(i);
+  button.onkeydown = e => {
+   const target = {ArrowLeft:i-1, ArrowRight:i+1, Home:0, End:buttons.length-1}[e.key];
+   if (target === undefined) return;
+   e.preventDefault();
+   buttons[Math.max(0, Math.min(buttons.length-1, target))].focus();
+  };
+ });
+ container.onpointerleave = () => {
+  if (document.activeElement !== link) preview(Number(document.activeElement?.dataset.era ?? pinned));
+ };
+ container.onfocusout = e => { if (!container.contains(e.relatedTarget)) preview(pinned); };
+ link.onclick = e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  openArticle(eras[visible].i);
+ };
+ pin(0);
+}
+
+
 function historyPage(initialCategory='',initialArticle=''){
  const categories=['Мироздание','История','Владыки','Материки','Государства','Регионы','Поселения','Моря','Океаны','Проливы','Народы','Религии','Столпы','Ордена','Апостолы','Священные писания','Магия','Фракции'];
  const regions=['Вальден','Скагерра','Аскалон','Морвейн'];
@@ -67,6 +136,7 @@ function historyPage(initialCategory='',initialArticle=''){
  const short=p=>(p.details?.[0]||'').replace(/\[\[([^\]]+)\]\]/g,(_,s)=>s.split('|').pop());
  const validCategory=categories.includes(initialCategory)?initialCategory:'';
  main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
+ '<section class="era-timeline" aria-labelledby="era-heading"></section>'+
  '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву</label><input id="history-search" type="search" placeholder="Название или слово" autocomplete="off">'+
  '<div class="history-filters"><label>Категория<select id="history-category">'+select([['','Все категории'],...opts(categories)],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label></div>'+
  '<button type="button" id="history-reset">Сбросить фильтры</button><div class="history-categories" aria-label="Быстрые категории"></div></aside>'+
@@ -107,6 +177,10 @@ function historyPage(initialCategory='',initialArticle=''){
  q.oninput=draw;category.onchange=region.onchange=sort.onchange=draw;
  main.querySelector('#history-reset').onclick=()=>{q.value=category.value=region.value='';sort.value='category';draw();q.focus()};
  main.querySelector('.history-categories').onclick=e=>{const b=e.target.closest('[data-history-category]');if(b){category.value=b.dataset.historyCategory;draw()}};
+ mountEraTimeline(main.querySelector('.era-timeline'),records,id=>{
+  if(!shown.some(p=>p.i===id)){q.value=category.value=region.value='';selected=id;draw()}
+  display(id,true);
+ });
  list.onclick=e=>{const b=e.target.closest('[data-history-id]');if(b)display(Number(b.dataset.historyId),matchMedia('(max-width: 850px)').matches)};
  reader.addEventListener('click',e=>{const b=e.target.closest('[data-wiki]');if(!b)return;const id=Number(b.dataset.wiki);if(!records[id])return;e.stopPropagation();if(!shown.some(p=>p.i===id)){q.value=region.value=category.value='';selected=id;draw()}display(id,matchMedia('(max-width: 850px)').matches)});
  const days=main.querySelector('#days'),sky=main.querySelector('#sky');
