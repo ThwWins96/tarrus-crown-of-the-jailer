@@ -215,7 +215,7 @@
   .wizard :is(h2,legend)[tabindex="-1"] { scroll-margin-block-start: 1rem; }
   .wizard :is(legend,.kicker) { max-width: 100%; overflow-wrap: anywhere; color: var(--forge-accent); }
   .wizard :is(.wizard-summary,.sheet > fieldset) :is(h2,h3) { color: var(--forge-ink); }
-  .wizard :is(.folio:not(#wizard-parchment *), .wizard-metrics div, .mini-attributes div) {
+  .wizard :is(.folio, .wizard-metrics div, .mini-attributes div):not(#wizard-parchment *) {
     background: var(--forge-card);
     border-color: var(--forge-line);
   }
@@ -267,6 +267,13 @@
   .wizard :focus-visible { outline: 2px solid var(--forge-accent); outline-offset: 3px; }
   .wizard #wizard-parchment :focus-visible { outline-color: #6c321f; }
   .wizard #wizard-parchment { --display: Georgia, serif; }
+  #wizard-parchment .wizard-attributes > div {
+    background: var(--folio-panel);
+    border-color: var(--folio-rule);
+    color: var(--folio-ink);
+  }
+  #wizard-parchment .wizard-attributes small,
+  #wizard-parchment .parchment-header .kicker { color: var(--folio-title); }
   .wizard .wizard-controls { gap: .5rem; }
   .wizard .wizard-controls button[hidden], .wizard[data-forge-step="0"] .wizard-controls { display: none; }
 
