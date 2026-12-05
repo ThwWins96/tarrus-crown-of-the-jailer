@@ -77,7 +77,7 @@ function mountEraTimeline(container, records, openArticle) {
  container.innerHTML = '<h2 id="era-heading">Линия эпох</h2><p class="era-hint">Вехи расположены по порядку. Расстояния условны. Нажмите на веху, чтобы закрепить описание.</p>' +
   '<ol class="era-track">' + eras.map((p, i) => {
    const label = p.name.replace(/ \(.+\)$/, '').replace(/^Эпоха /, '');
-   return '<li><button type="button" data-era="' + i + '" aria-controls="era-detail" aria-pressed="false"><span>' +
+   return '<li><button type="button" data-era="' + i + '" data-article="' + esc(p.name) + '" aria-controls="era-detail" aria-pressed="false"><span>' +
     esc(label) + '</span><small>' + esc(dates.get(p.name)) + '</small></button></li>';
   }).join('') + '</ol><div id="era-detail"><h3></h3><p></p><a>Открыть статью →</a></div>';
  const track = container.querySelector('ol');
@@ -137,9 +137,9 @@ function historyPage(initialCategory='',initialArticle=''){
  const validCategory=categories.includes(initialCategory)?initialCategory:'';
  main.innerHTML='<section class="history-intro"><div><div class="kicker">Энциклопедия Тарруса</div><h1>История</h1><p>Мир, народы, вера, магия и государства — в одном архиве. Выберите статью, чтобы открыть полный текст.</p></div><div class="history-total"><strong>'+records.length+'</strong><span>статей</span></div></section>'+
  '<section class="era-timeline" aria-labelledby="era-heading"></section>'+
- '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву</label><input id="history-search" type="search" placeholder="Название или слово" autocomplete="off">'+
- '<div class="history-filters"><label>Категория<select id="history-category">'+select([['','Все категории'],...opts(categories)],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label></div>'+
- '<button type="button" id="history-reset">Сбросить фильтры</button><div class="history-categories" aria-label="Быстрые категории"></div></aside>'+
+ '<section class="history-shell"><aside class="history-sidebar" aria-label="Фильтры энциклопедии"><label for="history-search">Поиск по всему архиву<input id="history-search" type="search" placeholder="Название или слово" autocomplete="off"></label>'+
+ '<label>Категория<select id="history-category">'+select([['','Все категории'],...categories.map(c=>[c,c+' ('+records.filter(p=>p.category===c).length+')'])],validCategory)+'</select></label><label>Материк<select id="history-region">'+select([['','Все материки'],...opts(regions)],'')+'</select></label><label>Сортировка<select id="history-sort">'+select([['category','По категориям'],['az','А — Я'],['za','Я — А'],['length','По объёму']], 'category')+'</select></label>'+
+ '<button type="button" id="history-reset">Сбросить фильтры</button></aside>'+
  '<div class="history-workspace"><div class="history-results"><p id="matches" class="muted" aria-live="polite"></p><div id="history-list" class="history-list" role="list"></div></div><article class="history-reader" id="history-reader" aria-labelledby="history-title" tabindex="-1"><p class="muted">Выберите статью в каталоге.</p><h2 id="history-title">История Тарруса</h2></article></div></section>'+
  '<details class="history-observatory hero"><summary>Наблюдение за небом Тарруса</summary><section class="card sky"><canvas id="sky" width="640" height="350" role="img" aria-label="Бледная Дева и Кровавая Искра"></canvas><div class="sky-controls"><label>Дни до зимнего солнцестояния <output id="days-count"></output><input id="days" type="range" min="0" max="120" value="85"></label><small>Бледная Дева · Кровавая Искра</small></div></section></details>';
  const q=main.querySelector('#history-search'),category=main.querySelector('#history-category'),region=main.querySelector('#history-region'),sort=main.querySelector('#history-sort'),list=main.querySelector('#history-list'),reader=main.querySelector('#history-reader');
@@ -148,14 +148,28 @@ function historyPage(initialCategory='',initialArticle=''){
  const mobileReader=matchMedia('(max-width: 740px)');
  let selected=aliases.get(initialArticle),shown=[];
  const wordCount=p=>[...p.details,...(p.sections||[]).map(s=>s.join(' '))].join(' ').trim().split(/\s+/).length;
- function categoryButtons(){
-  main.querySelector('.history-categories').innerHTML=[['','Все статьи',records.length],...categories.map(c=>[c,c,records.filter(p=>p.category===c).length])].map(([key,label,n])=>'<button type="button" data-history-category="'+esc(key)+'" aria-pressed="'+String(category.value===key)+'"><span>'+esc(label)+'</span><small>'+n+'</small></button>').join('');
+ function relatedArticles(p){
+  const ids=new Set();
+  const add=id=>{if(records[id] && id!==p.i && ids.size<3)ids.add(id)};
+  if(p.category==='История'){
+   const nodes=[...main.querySelectorAll('[data-era]')];
+   const index=nodes.findIndex(node=>node.dataset.article===p.name);
+   if(index>=0)add(aliases.get(nodes[index+1]?.dataset.article));
+  }
+  reader.querySelectorAll('.history-article-body [data-wiki]').forEach(b=>add(Number(b.dataset.wiki)));
+  const peers=records.filter(item=>item.category===p.category);
+  const index=peers.findIndex(item=>item.i===p.i);
+  for(const offset of [1,-1,2,-2])add(peers[index+offset]?.i);
+  if(!ids.size)return;
+  const links=[...ids].map(id=>'<a data-wiki="'+id+'" href="#history?'+new URLSearchParams({article:records[id].name})+'">'+esc(records[id].name)+'</a>');
+  reader.insertAdjacentHTML('beforeend','<nav class="history-related" aria-label="Статьи по теме"><h3>Читайте также</h3>'+links.join('')+'</nav>');
  }
  function display(id,scroll=false){
   const p=records[id];if(!p)return;
   selected=id;
   list.querySelectorAll('[data-history-id]').forEach(b=>b.setAttribute('aria-current',String(Number(b.dataset.historyId)===id)));
   reader.innerHTML='<button type="button" class="history-back" id="history-back">← К результатам</button><div class="kicker">'+esc(p.category)+(p.region&&p.region.length<70?' · '+esc(p.region):'')+'</div><h2 id="history-title">'+esc(p.name)+'</h2>'+historyBody(p);
+  relatedArticles(p);
   reader.querySelector('#history-back').onclick=()=>{
    delete shell.dataset.reader;
    results.scrollIntoView({block:'start'});
@@ -171,18 +185,16 @@ function historyPage(initialCategory='',initialArticle=''){
   main.querySelector('#matches').textContent='Найдено: '+shown.length+' из '+records.length;
   let last='';
   list.innerHTML=shown.length?shown.map(p=>{let group='';if(sort.value==='category'&&last!==p.category){last=p.category;group='<h3 class="history-group">'+esc(last)+'</h3>'}return group+'<button type="button" role="listitem" class="history-entry" data-history-id="'+p.i+'" aria-current="'+String(p.i===selected)+'"><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+'</small><span class="history-preview">'+esc(short(p))+'</span></span><span aria-hidden="true">›</span></button>'}).join(''):'<p class="muted">Статьи по этому запросу не найдены. Измените фильтры или поиск.</p>';
-  categoryButtons();
   if(shown.some(p=>p.i===selected))display(selected);else if(shown.length)display(shown[0].i);else reader.innerHTML='<h2 id="history-title">Нет результатов</h2><p>Измените параметры поиска.</p>';
  }
  q.oninput=draw;category.onchange=region.onchange=sort.onchange=draw;
  main.querySelector('#history-reset').onclick=()=>{q.value=category.value=region.value='';sort.value='category';draw();q.focus()};
- main.querySelector('.history-categories').onclick=e=>{const b=e.target.closest('[data-history-category]');if(b){category.value=b.dataset.historyCategory;draw()}};
  mountEraTimeline(main.querySelector('.era-timeline'),records,id=>{
   if(!shown.some(p=>p.i===id)){q.value=category.value=region.value='';selected=id;draw()}
   display(id,true);
  });
  list.onclick=e=>{const b=e.target.closest('[data-history-id]');if(b)display(Number(b.dataset.historyId),matchMedia('(max-width: 850px)').matches)};
- reader.addEventListener('click',e=>{const b=e.target.closest('[data-wiki]');if(!b)return;const id=Number(b.dataset.wiki);if(!records[id])return;e.stopPropagation();if(!shown.some(p=>p.i===id)){q.value=region.value=category.value='';selected=id;draw()}display(id,matchMedia('(max-width: 850px)').matches)});
+ reader.addEventListener('click',e=>{const b=e.target.closest('[data-wiki]');if(!b)return;const id=Number(b.dataset.wiki);if(!records[id])return;if(b.matches('a')&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey))return;e.preventDefault();e.stopPropagation();if(!shown.some(p=>p.i===id)){q.value=region.value=category.value='';selected=id;draw()}display(id,true)});
  const days=main.querySelector('#days'),sky=main.querySelector('#sky');
  const drawSky=()=>{main.querySelector('#days-count').textContent=days.value;app.drawSky?.(sky,Number(days.value))};days.oninput=drawSky;drawSky();draw();
  if(initialArticle&&selected===aliases.get(initialArticle)&&mobileReader.matches)shell.dataset.reader='open';

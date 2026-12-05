@@ -144,3 +144,29 @@ body .era-timeline .era-track button {
   main:has(.history-shell[data-reader="open"]) > .era-timeline { display: none; }
   #era-detail a { padding-block: .55rem; }
 }
+
+body[data-page="history"] .history-shell { grid-template-columns: minmax(0,1fr); }
+body[data-page="history"] .history-shell .history-sidebar {
+  position: static; grid-template-columns: minmax(12rem,1.6fr) repeat(3,minmax(8rem,1fr)) auto;
+  align-items: end; gap: .65rem; padding: .8rem 1rem;
+}
+body[data-page="history"] .history-sidebar > label { grid-column: auto; min-width: 0; }
+.history-sidebar :is(input,select,button) { min-height: 2.75rem; }
+body[data-page="history"] .history-workspace { grid-template-columns: minmax(15rem,1fr) minmax(0,2fr); }
+body[data-page="history"] .history-list { grid-template-columns: minmax(0,1fr); }
+body[data-page="history"] .history-results { max-height: clamp(14rem,44vh,26rem); }
+.history-related { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; border-top: var(--border-iron); margin-top: 1.25rem; padding-top: .9rem; }
+.history-related h3 { flex-basis: 100%; }
+.history-related a { padding-block: .25rem; }
+@media (min-width:741px) { body[data-page="history"] .history-back { display: none; } }
+@media (max-width:980px) {
+  body[data-page="history"] .history-shell .history-sidebar { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  body[data-page="history"] .history-sidebar > label:first-child { grid-column: span 2; }
+}
+@media (max-width:740px) {
+  body[data-page="history"] .history-shell .history-sidebar { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  body[data-page="history"] .history-workspace { grid-template-columns: minmax(0,1fr); }
+  body[data-page="history"] .history-shell:not([data-reader="open"]) .history-reader,
+  body[data-page="history"] .history-shell[data-reader="open"] :is(.history-sidebar,.history-results) { display: none; }
+  .history-related a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
