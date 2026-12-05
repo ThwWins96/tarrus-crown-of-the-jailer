@@ -420,7 +420,7 @@ function route(){
  const page=hash==='seal'&&sealComplete()?'seal':Object.hasOwn(pages,hash)?hash:'history';
  document.body.dataset.page=page;
  main.oninput=main.onchange=main.onclick=main.onsubmit=null;
- nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./campaigns/">Кампании</a>';
+ nav.innerHTML=Object.entries(pages).map(([id,title])=>'<a href="#'+id+'"'+(page===id?' aria-current="page"':'')+'>'+title+'</a>').join('')+'<a href="./grimoire/">Книга заклинаний</a><a href="./campaigns/">Кампании</a>';
  if(sealComplete())nav.insertAdjacentHTML('beforeend','<a href="#seal"'+(page==='seal'?' aria-current="page"':'')+'>Зал печатей</a>');
  if(page==='sheet' && new URLSearchParams(location.search).has('character') && !app.cloudSheet?.available()){
   main.replaceChildren();
