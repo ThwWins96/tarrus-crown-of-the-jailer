@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Книга заклинаний · Таррус</title><link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="book.css">
+<script>window.TarrusApp = {};</script><script defer src="../js/spell-catalog.js"></script><script defer src="book.js"></script>
+</head>
+<body>
+<header><a href="../#sheet">← В Кузницу персонажа</a><span>Таррус · Тестовый разворот</span></header>
+<main>
+<nav id="ranks" aria-label="Круг заклинаний"></nav>
+<div class="binding">
+<section class="index" aria-labelledby="title"><h1 id="title">Книга заклинаний</h1>
+<img src="frontispiece.jpg" alt="" width="1024" height="341">
+<label for="query">Поиск по названию</label><input id="query" type="search" autocomplete="off" placeholder="Введите название">
+<p id="count" role="status"></p><div id="list" aria-label="Список заклинаний"></div>
+</section>
+<article id="page" tabindex="-1" aria-labelledby="spell-title">
+<button id="back">← К списку</button><div id="entry"></div></article>
+</div>
+</main></body></html>
