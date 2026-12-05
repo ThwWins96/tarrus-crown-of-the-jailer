@@ -36,7 +36,9 @@ function show(spell) {
       pair.append(node('dt',key),node('dd',value));
       facts.append(pair);
     } else {
-      entry.append(node('h3',key),node('p',value));
+      const paragraph = node('p',value);
+      if (key === 'Описание') paragraph.className = 'illumination';
+      entry.append(node('h3',key),paragraph);
     }
   }
   entry.append(node('h3','Классы'),node('p',classNames(spell)));
